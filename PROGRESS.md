@@ -360,3 +360,13 @@ User perasan lepas fix di atas, jam yang dipaparkan **masih salah** — "pukul 1
 **Pelajaran:** elak guna `toLocaleTimeString`/`Intl.DateTimeFormat` dengan locale yang jarang/kurang teruji (`ms-MY`) untuk logic display yang perlu tepat — kalau boleh, format manual sendiri untuk kes mudah macam ni (HH:MM), lagi predictable & boleh audit.
 
 **Verify:** reload, confirm "⏱ Akan pukul 20:49 (43m lagi)" — jam & countdown dua-dua betul sekarang.
+
+## 2026-11-26 — User masih nampak jam salah lepas fix di atas — investigate caching
+
+User report masih nampak "12:49" (patut 20:49) lepas hard refresh. Re-investigate serius (bukan assume "mesti user tak refresh"):
+- Confirm matematik betul: `fire_at` server = `2026-11-26T12:49:50+00:00` (UTC), current real time 20:13 local — target 20:49 memang betul.
+- Test `formatClock24()` baru dalam browser pane sendiri: `getHours()`=20, `getMinutes()`=49, `Intl.DateTimeFormat().resolvedOptions().timeZone`="Asia/Kuala_Lumpur" — **betul 100%**, tiada cara logik function ni hasilkan "12:49" (zero dependency pada Intl/locale, terus guna jam sistem).
+- Test old buggy `toLocaleTimeString("ms-MY",...)` code pun, dalam browser pane ni keluar "08:49 PTG" (betul untuk 12-jam) — bukan "12:49" yang user nampak asalnya pun. Kemungkinan ICU/locale data `ms-MY` **berbeza antara build Chrome** (user punya Chrome real vs browser pane) — konsisten dengan kesimpulan "locale tak boleh dipercayai", tapi tak confirm 100% punca EXACT "12:49" yang user nampak.
+- **Tambah safeguard tanpa tunggu root-cause 100% confirm:** `app.py` route `/` sekarang set header `Cache-Control: no-store` eksplicit — elak browser simpan cache fail `index.html` langsung, supaya isu "code lama still jalan walaupun dah refresh" (sama ada caching browser, extension, atau proxy) tak berulang lagi tak kira punca asal.
+
+**Status:** tunggu user confirm via "View Page Source" cari "formatClock24" untuk pastikan browser dia memang dapat fail terkini, sebelum siasat lebih jauh kalau masih salah.

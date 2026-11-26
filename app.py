@@ -162,7 +162,11 @@ def _simplify(device: dict) -> dict:
 
 @app.get("/")
 def index():
-    return app.send_static_file("index.html")
+    # Dashboard ni masih aktif diubah — elak browser simpan versi lama index.html
+    # dalam cache (punca pernah jadi isu: user nampak JS lama walaupun dah refresh).
+    response = app.send_static_file("index.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/devices")
