@@ -82,15 +82,31 @@ async def _timer_job(puid: str, delay_seconds: float, turn_on: bool) -> None:
     _timers.pop(puid, None)
 
 
+def _timer_payload(fire_at_utc: dt.datetime, fire_at_local: dt.datetime, action: str) -> dict[str, Any]:
+    return {
+        "fire_at": fire_at_utc.isoformat(timespec="seconds"),
+        # Jam HH:MM dikira di SINI (local system clock PC ini), bukan harap
+        # browser client — browser privasi (LibreWolf/Firefox resistFingerprinting
+        # dll) sengaja spoof timezone JS ke UTC, jadi getHours() client-side
+        # tak boleh dipercayai untuk paparan jam mutlak. Countdown (client-side,
+        # ms-diff) selamat sebab dua-dua bucuk kena spoofing yang sama.
+        "fire_at_local": fire_at_local.strftime("%H:%M"),
+        "action": action,
+    }
+
+
 def schedule_power(puid: str, minutes: float, turn_on: bool) -> dict[str, Any]:
     """Jadualkan auto on/off lepas `minutes` minit. Gantikan timer sedia ada kalau ada."""
     cancel_timer(puid)
     delay_seconds = minutes * 60
     future = asyncio.run_coroutine_threadsafe(_timer_job(puid, delay_seconds, turn_on), _loop)
-    fire_at = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=delay_seconds)
-    entry = {"fire_at": fire_at, "action": "on" if turn_on else "off", "future": future}
+    delta = dt.timedelta(seconds=delay_seconds)
+    fire_at_utc = dt.datetime.now(dt.UTC) + delta
+    fire_at_local = dt.datetime.now() + delta
+    action = "on" if turn_on else "off"
+    entry = {"fire_at": fire_at_utc, "fire_at_local": fire_at_local, "action": action, "future": future}
     _timers[puid] = entry
-    return {"fire_at": fire_at.isoformat(timespec="seconds"), "action": entry["action"]}
+    return _timer_payload(fire_at_utc, fire_at_local, action)
 
 
 def cancel_timer(puid: str) -> bool:
@@ -105,4 +121,4 @@ def get_timer(puid: str) -> dict[str, Any] | None:
     entry = _timers.get(puid)
     if entry is None:
         return None
-    return {"fire_at": entry["fire_at"].isoformat(timespec="seconds"), "action": entry["action"]}
+    return _timer_payload(entry["fire_at"], entry["fire_at_local"], entry["action"])

@@ -384,3 +384,17 @@ User paste source code confirm fail yang di-serve memang betul (`formatClock24` 
 **Side-effect restart (sama macam sebelum):** timer Living room yang tengah jalan terpaksa di-cancel bila restart, dah re-create (55 minit, preserve niat asal user) lepas fix applied.
 
 **Status:** fix dah confirm betul di browser pane aku (Chromium) — **tunggu user confirm di Firefox** (browser sebenar dia) untuk settle isu ni 100%.
+
+## 2026-11-26 — PUNCA MUKTAMAD: LibreWolf (privacy browser) sengaja spoof timezone JS ke UTC
+
+Fix microsecond ISO (di atas) **masih tak selesaikan** — user confirm browser dia **LibreWolf** (Firefox fork fokus privasi, "ini main browser aku"). Masih nampak jam salah 8 jam (21:17 papar sebagai 13:17), tapi countdown ("52m/53m lagi") **sentiasa betul** sepanjang keseluruhan debugging session ni — clue penting yang akhirnya settle punca sebenar.
+
+**Punca muktamad:** LibreWolf (macam Tor Browser, dan Firefox dengan `privacy.resistFingerprinting` enabled) **sengaja spoof/normalize timezone JavaScript ke UTC** sebagai privacy protection — supaya website tak boleh fingerprint user ikut timezone sebenar dia. Ni **features**, bukan bug — berfungsi untuk SEMUA JS Date method (`getHours()`, `Intl.DateTimeFormat`, dll), tak kira macam mana kita format kat client-side. **Tiada cara client-side boleh "fix" ni** — client memang sengaja "buta" pada timezone sebenar.
+
+Countdown tetap betul sepanjang masa sebab `Date.now() - fireAt.getTime()` (epoch ms, bukan hour/timezone-dependent) — privacy spoofing cuma affect method yang EXTRACT timezone-relative info (getHours dll), bukan underlying epoch arithmetic.
+
+**Fix betul (`cl_client.py` + `static/index.html`):** pindah pengiraan jam paparan (`HH:MM`) ke **SERVER-SIDE** (`fire_at_local`, dikira guna `dt.datetime.now()` naive — PC sebenar user, bukan browser) — hantar terus sebagai string pre-formatted dalam payload timer API, client tinggal papar terus (tiada `new Date(...).getHours()` client-side langsung lagi untuk clock display). Countdown (`formatRemaining()`) kekal client-side guna ms-diff (confirmed robust/selamat dari spoofing).
+
+**Pelajaran besar:** untuk apa-apa UI yang perlu paparkan "jam sebenar" kat user, **jangan** harap client JS timezone kalau app ni mungkin dibuka dengan privacy browser (LibreWolf/Tor/Firefox+RFP) — compute & format di server (yang jalan atas PC user sebenar, tak kena spoofing) dan hantar string siap, client cuma papar. Client-side Date tetap OK untuk kiraan **relatif/duration** (countdown, elapsed time) sebab tu immune dari spoofing timezone.
+
+**Verify:** confirm di browser pane aku "21:17 (52m lagi)" — betul. Tunggu confirm akhir dari user kat LibreWolf sebenar dia.

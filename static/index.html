@@ -291,18 +291,15 @@ function formatRemaining(fireAtIso) {
   return h > 0 ? `${h}j ${m}m lagi` : `${m}m lagi`;
 }
 
-function formatClock24(date) {
-  // Format manual (24-jam, HH:MM) — elak Intl/toLocaleTimeString sebab locale
-  // "ms-MY" pernah silap pusing jam 12-jam (pukul 20:49 jadi papar "12:49 PTG").
-  const hh = String(date.getHours()).padStart(2, "0");
-  const mm = String(date.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
 function renderTimer(device, index) {
   if (device.timer) {
     const actionLabel = device.timer.action === "on" ? "ON" : "OFF";
-    const at = formatClock24(new Date(device.timer.fire_at));
+    // Jam (HH:MM) dikira server-side (fire_at_local) — JANGAN kira dari
+    // Date client-side di sini. Browser privasi (LibreWolf, Firefox
+    // resistFingerprinting, Tor Browser dll) sengaja spoof timezone JS ke
+    // UTC untuk elak fingerprinting, jadi getHours()/Intl kat client tak
+    // boleh dipercayai untuk paparan jam mutlak (confirm bug ni sendiri).
+    const at = device.timer.fire_at_local;
     return `
       <div class="timer-box">
         <span>⏱ Akan <strong>${actionLabel}</strong> pukul ${at} (${formatRemaining(device.timer.fire_at)})</span>
