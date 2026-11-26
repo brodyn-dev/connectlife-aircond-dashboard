@@ -90,7 +90,7 @@ def schedule_power(puid: str, minutes: float, turn_on: bool) -> dict[str, Any]:
     fire_at = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=delay_seconds)
     entry = {"fire_at": fire_at, "action": "on" if turn_on else "off", "future": future}
     _timers[puid] = entry
-    return {"fire_at": fire_at.isoformat(), "action": entry["action"]}
+    return {"fire_at": fire_at.isoformat(timespec="seconds"), "action": entry["action"]}
 
 
 def cancel_timer(puid: str) -> bool:
@@ -105,4 +105,4 @@ def get_timer(puid: str) -> dict[str, Any] | None:
     entry = _timers.get(puid)
     if entry is None:
         return None
-    return {"fire_at": entry["fire_at"].isoformat(), "action": entry["action"]}
+    return {"fire_at": entry["fire_at"].isoformat(timespec="seconds"), "action": entry["action"]}

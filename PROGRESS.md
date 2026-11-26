@@ -370,3 +370,17 @@ User report masih nampak "12:49" (patut 20:49) lepas hard refresh. Re-investigat
 - **Tambah safeguard tanpa tunggu root-cause 100% confirm:** `app.py` route `/` sekarang set header `Cache-Control: no-store` eksplicit — elak browser simpan cache fail `index.html` langsung, supaya isu "code lama still jalan walaupun dah refresh" (sama ada caching browser, extension, atau proxy) tak berulang lagi tak kira punca asal.
 
 **Status:** tunggu user confirm via "View Page Source" cari "formatClock24" untuk pastikan browser dia memang dapat fail terkini, sebelum siasat lebih jauh kalau masih salah.
+
+## 2026-11-26 — PUNCA SEBENAR jumpa: ISO timestamp 6-digit microsecond tak standard, Firefox parse lain dari Chrome
+
+User paste source code confirm fail yang di-serve memang betul (`formatClock24` ada, zero Intl dependency) — so bukan caching lagi. User screenshot DevTools pun dedah dia guna **Firefox** (bukan Chrome/Edge seperti browser pane aku), dan masih nampak jam salah (lagi satu contoh: target sepatutnya 21:18 tapi papar "13:18").
+
+**Punca sebenar jumpa:** Python `datetime.isoformat()` default hasilkan **6-digit microsecond** fraction (contoh `"2026-11-26T12:49:50.330394+00:00"`). ECMAScript Date Time String spec (yang JS `new Date(string)` ikut) **cuma define format TEPAT 3-digit millisecond** (`.sss`) untuk fractional seconds — 6-digit microsecond ni **technically non-conformant**. Bila format input tak ikut spec macam ni, JS engine boleh handle secara **"implementation-defined"**, dan rupanya V8 (Chrome, browser pane aku) lenient/toleran dengan 6-digit ni, tapi **SpiderMonkey (Firefox) parse secara berbeza** — punca sebenar kenapa aku tak boleh reproduce (test kat Chromium) tapi user (Firefox) still nampak bug.
+
+**Fix:** `cl_client.py` — `fire_at.isoformat()` → `fire_at.isoformat(timespec="seconds")`. Hasilkan string **tanpa fractional seconds langsung** (contoh `"2026-11-26T13:17:18+00:00"`), fully spec-conformant, parse sama secara konsisten di SEMUA browser (Chrome, Firefox, Safari, Edge) — bukan lagi bergantung pada "implementation-defined" behavior untuk format non-standard.
+
+**Pelajaran penting:** jangan test cross-browser compatibility assumption guna SATU browser je (dulu test kat Chromium punya browser pane, confirm "betul", tapi sebenarnya code masih ada bug yang cuma muncul kat Firefox). Lepas ni, bila buat fix yang depends on parsing/format string antara backend-frontend, confirm format tu **strictly spec-conformant**, jangan rely kat satu engine punya leniency.
+
+**Side-effect restart (sama macam sebelum):** timer Living room yang tengah jalan terpaksa di-cancel bila restart, dah re-create (55 minit, preserve niat asal user) lepas fix applied.
+
+**Status:** fix dah confirm betul di browser pane aku (Chromium) — **tunggu user confirm di Firefox** (browser sebenar dia) untuk settle isu ni 100%.
