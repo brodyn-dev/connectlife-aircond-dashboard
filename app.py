@@ -97,6 +97,25 @@ def _simplify(device: dict) -> dict:
     if humidity == 128:  # unknown_value per 009.yaml
         humidity = None
 
+    # Sesetengah model (contoh feature_code 105) tak laporkan sebahagian
+    # property langsung dalam status_list — bukan "0"/"off", tapi memang
+    # tiada ciri tu pada hardware. Kesan dari kehadiran raw key, supaya UI
+    # boleh tunjuk "Tidak disokong" dengan jelas, bukan default palsu.
+    supported = {
+        "temp_compensate": "t_temp_compensate" in status,
+        "swing_angle": "t_swing_angle" in status,
+        "display_light": "t_dimmer" in status,
+        "fresh_air": "t_fresh_air" in status,
+        "purify": "t_purify" in status,
+        "heat_8c": "t_8heat" in status,
+        "ai_mode": "t_tms" in status,
+        "fan_mute": "t_fan_mute" in status,
+        "eco": "t_eco" in status,
+        "super": "t_super" in status,
+        "sleep": "t_sleep" in status,
+        "temp_unit": "t_temp_type" in status,
+    }
+
     return {
         "name": device["name"],
         "puid": device["puid"],
@@ -122,11 +141,12 @@ def _simplify(device: dict) -> dict:
         "ai_mode": bool(status.get("t_tms", 0)),
         "temp_unit": TEMP_UNIT.get(temp_unit_raw, temp_unit_raw),
         "temp_compensate": _decode_temp_compensate(status.get("t_temp_compensate")),
-        # Syarat "available" (dari mapping YAML) — guna untuk disable toggle di UI.
-        "heat_8c_available": power_on and mode_raw == 1,
-        "fan_mute_available": power_on and mode_raw in (0, 1, 2),
-        "super_available": power_on and mode_raw in (1, 2),
-        "eco_available": power_on and (
+        "supported": supported,
+        # Syarat "available" (dari mapping YAML + hardware support) — guna untuk disable toggle di UI.
+        "heat_8c_available": supported["heat_8c"] and power_on and mode_raw == 1,
+        "fan_mute_available": supported["fan_mute"] and power_on and mode_raw in (0, 1, 2),
+        "super_available": supported["super"] and power_on and mode_raw in (1, 2),
+        "eco_available": supported["eco"] and power_on and (
             mode_raw in (1, 2, 3) if feature_code == "199" else mode_raw in (0, 1, 2, 3)
         ),
         # -- Sensor (read-only) --

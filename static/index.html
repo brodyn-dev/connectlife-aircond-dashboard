@@ -127,6 +127,7 @@
     color: var(--text);
     font-size: 0.9rem;
   }
+  select:disabled { opacity: 0.45; cursor: not-allowed; background: var(--card-bg); }
   .switch-row {
     display: flex;
     gap: 0.5rem;
@@ -249,10 +250,20 @@ async function fetchJSON(url, opts) {
   return res.json();
 }
 
-function selectField(deviceIndex, fieldName, currentValue, customOptions, fieldLabel) {
+function selectField(deviceIndex, fieldName, currentValue, customOptions, fieldLabel, supported) {
+  const id = `${fieldName}-${deviceIndex}`;
+  if (supported === false) {
+    return `
+      <div>
+        <label for="${id}">${fieldLabel}</label>
+        <select id="${id}" disabled title="Ciri ini tiada pada model unit ini">
+          <option>Tidak disokong</option>
+        </select>
+      </div>
+    `;
+  }
   const opts = customOptions || options[fieldName] || [];
   const labels = OPTION_LABELS[fieldName] || {};
-  const id = `${fieldName}-${deviceIndex}`;
   const optionsHtml = opts.map(
     (v) => `<option value="${v}" ${String(v) === String(currentValue) ? "selected" : ""}>${labels[v] || v}</option>`
   ).join("");
@@ -353,27 +364,27 @@ function renderDevice(device, index) {
       <div class="field-grid">
         ${selectField(index, "mode", device.mode, device.mode_options, "Mode")}
         ${selectField(index, "fan", device.fan, null, "Fan Speed")}
-        ${selectField(index, "swing_angle", device.swing_angle, null, "Swing")}
-        ${selectField(index, "sleep", device.sleep, null, "Sleep")}
+        ${selectField(index, "swing_angle", device.swing_angle, null, "Swing", device.supported.swing_angle)}
+        ${selectField(index, "sleep", device.sleep, null, "Sleep", device.supported.sleep)}
       </div>
       <div class="switch-row">
-        ${toggleBtn("Eco", "eco", index, device.eco, device.eco_available, "Hanya aktif ikut mode semasa")}
-        ${toggleBtn("Turbo", "super", index, device.super, device.super_available, "Hanya aktif pada mode Panas/Sejuk")}
+        ${toggleBtn("Eco", "eco", index, device.eco, device.eco_available, device.supported.eco ? "Hanya aktif ikut mode semasa" : "Ciri ini tiada pada model unit ini")}
+        ${toggleBtn("Turbo", "super", index, device.super, device.super_available, device.supported.super ? "Hanya aktif pada mode Panas/Sejuk" : "Ciri ini tiada pada model unit ini")}
       </div>
       ${sensorHtml}
       <details data-panel="advanced" data-device="${index}" ${openPanels.has(`advanced-${index}`) ? "open" : ""}>
         <summary>Tetapan Lanjutan</summary>
         <div class="switch-row">
-          ${toggleBtn("Fresh Air", "fresh_air", index, device.fresh_air)}
-          ${toggleBtn("Purify", "purify", index, device.purify)}
-          ${toggleBtn("Senyap", "fan_mute", index, device.fan_mute, device.fan_mute_available, "Hanya aktif pada mode Fan/Panas/Sejuk", "Mod kipas senyap (Mute)")}
-          ${toggleBtn("Lampu", "display_light", index, device.display_light, undefined, undefined, "Lampu paparan unit")}
-          ${toggleBtn("Mod AI", "ai_mode", index, device.ai_mode)}
-          ${toggleBtn("8°C Protect", "heat_8c", index, device.heat_8c, device.heat_8c_available, "Hanya aktif pada mode Panas", "Proteksi 8°C (elak unit outdoor terlalu sejuk)")}
+          ${toggleBtn("Fresh Air", "fresh_air", index, device.fresh_air, device.supported.fresh_air, "Ciri ini tiada pada model unit ini")}
+          ${toggleBtn("Purify", "purify", index, device.purify, device.supported.purify, "Ciri ini tiada pada model unit ini")}
+          ${toggleBtn("Senyap", "fan_mute", index, device.fan_mute, device.fan_mute_available, device.supported.fan_mute ? "Hanya aktif pada mode Fan/Panas/Sejuk" : "Ciri ini tiada pada model unit ini", "Mod kipas senyap (Mute)")}
+          ${toggleBtn("Lampu", "display_light", index, device.display_light, device.supported.display_light, "Ciri ini tiada pada model unit ini", "Lampu paparan unit")}
+          ${toggleBtn("Mod AI", "ai_mode", index, device.ai_mode, device.supported.ai_mode, "Ciri ini tiada pada model unit ini")}
+          ${toggleBtn("8°C Protect", "heat_8c", index, device.heat_8c, device.heat_8c_available, device.supported.heat_8c ? "Hanya aktif pada mode Panas" : "Ciri ini tiada pada model unit ini", "Proteksi 8°C (elak unit outdoor terlalu sejuk)")}
         </div>
         <div class="field-grid" style="margin-top:0.75rem">
-          ${selectField(index, "temp_unit", device.temp_unit, null, "Unit Suhu")}
-          ${selectField(index, "temp_compensate", device.temp_compensate, null, "Kalibrasi Suhu (°C offset)")}
+          ${selectField(index, "temp_unit", device.temp_unit, null, "Unit Suhu", device.supported.temp_unit)}
+          ${selectField(index, "temp_compensate", device.temp_compensate, null, "Kalibrasi Suhu (°C offset)", device.supported.temp_compensate)}
         </div>
       </details>
       <details data-panel="raw" data-device="${index}" ${openPanels.has(`raw-${index}`) ? "open" : ""}>

@@ -318,3 +318,19 @@ User confirm puas hati dengan projek ni (dari soalan "boleh ke control aircond d
 **Fail yang di-commit:** `.claude/launch.json`, `.env.example`, `.gitignore`, `CLAUDE.md`, `PROGRESS.md`, `app.py`, `cl_client.py`, `control.py`, `list_devices.py`, `run_dashboard.bat`, `start_dashboard_silent.vbs`, `static/index.html`, `stop_dashboard.bat`.
 
 **GitHub:** repo baru dibuat **private** (projek ni involve reverse-engineered API + reveal setup rumah user — private by default, bukan public).
+
+## 2026-11-26 — Bug UI jumpa: dropdown tunjuk default palsu untuk property yang device tak sokong
+
+User perasan "Kalibrasi Suhu" Living room tunjuk -7 dan "patah balik" bila cuba ubah — tanya "betul ke tu?".
+
+**Investigate:** check raw API — `t_temp_compensate` **langsung tiada dalam `raw_status` Living room** (bukan `0`, bukan `None` value, key tu memang tak wujud — model AS-09TW2RLDTT00 tak ada hardware untuk ciri ni). Punca -7 yang nampak: HTML `<select>` bila `currentValue` (null/None) tak match mana-mana `<option>`, browser automatik papar **option pertama dalam senarai** (`range(-7,8)` start dengan -7) — jadi nampak macam "value sebenar -7" walhal sebenarnya "takde data langsung".
+
+**Fix (`app.py` + `static/index.html`):**
+- `_simplify()` kira dict `supported` — check kewujudan raw key (`t_temp_compensate`, `t_swing_angle`, `t_dimmer`, `t_fresh_air`, `t_purify`, `t_8heat`, `t_tms`, `t_fan_mute`, `t_eco`, `t_super`, `t_sleep`, `t_temp_type`) untuk setiap device — bukan assume semua device sama macam Office.
+- `*_available` flags (heat_8c/fan_mute/super/eco) sekarang **gabungkan** `supported` DENGAN syarat mode sedia ada (dulu cuma check mode, tak check hardware support).
+- `selectField()` (JS) — bila `supported === false`, papar `<select disabled>` dengan **SATU** option "Tidak disokong" (bukan senarai penuh dengan default mengelirukan).
+- `toggleBtn()` — reason tooltip sekarang bezakan "Ciri ini tiada pada model unit ini" (hardware) vs "Hanya aktif pada mode X" (mode-restriction sementara).
+
+**Pelajaran penting (rujukan masa depan):** dua unit AC walaupun sama jenama/app boleh ada **set ciri sangat berbeza** (Office 68 raw property, Living room 29 je) — mana-mana UI/logic baru lepas ni **WAJIB check kewujudan key dulu**, jangan assume semua device ada semua property yang Office ada. Reka bentuk "null/missing = unsupported, bukan 0/off" ni patut jadi default assumption untuk projek ni selepas ni.
+
+**Verify:** reload browser, expand "Tetapan Lanjutan" Living room → confirm Swing, Kalibrasi Suhu, Fresh Air, Purify, Lampu, Mod AI, 8°C Protect semua tunjuk "Tidak disokong" (greyed, disabled) — betul-betul honest UI sekarang, bukan data palsu.
