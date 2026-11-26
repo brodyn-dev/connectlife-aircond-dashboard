@@ -348,3 +348,15 @@ User set timer Living room pukul 19:49 untuk 1 jam (patut OFF ~20:49), tapi dash
 **Side-effect restart:** sebab timer cuma hidup dalam memory process (`app.py`), restart untuk apply fix ni **terpaksa cancel timer sebenar user yang tengah jalan** (Living room, ~46 minit lagi). Dah re-create timer tu balik (46 minit) lepas restart supaya user punya niat asal (OFF lepas 1 jam dari 19:49) tetap terpenuhi — bukan just fix code dan lupakan state user.
 
 **Verify:** reload browser → confirm tunjuk "Akan OFF pukul 08:49 PTG (**46m** lagi)" — betul sekarang.
+
+## 2026-11-26 — Bug kedua: jam clock-time timer salah total ("12:49" patut "20:49") + tukar ke 24-jam
+
+User perasan lepas fix di atas, jam yang dipaparkan **masih salah** — "pukul 12:49 PTG" sedangkan sepatutnya 20:49 (8:49 malam). User juga minta terus guna **format 24-jam** je ("orang gila je guna 12-jam").
+
+**Root cause:** `new Date(fire_at).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" })` — locale `ms-MY` nampak ada **bug/quirk dalam Intl implementation** (kemungkinan locale data kurang matang/jarang ditest), silap pusing 20:49 jadi "12:49 PTG" (patut "8:49 PTG" untuk 12-jam, atau "20:49" untuk 24-jam — dua-dua salah dengan cara bizarre ni).
+
+**Fix:** buang terus pergantungan pada `toLocaleTimeString`/Intl untuk benda ni — tulis fungsi `formatClock24()` sendiri (`getHours()`/`getMinutes()` + `padStart`), confirm 24-jam, tiada locale quirk langsung sebab tak guna Intl API.
+
+**Pelajaran:** elak guna `toLocaleTimeString`/`Intl.DateTimeFormat` dengan locale yang jarang/kurang teruji (`ms-MY`) untuk logic display yang perlu tepat — kalau boleh, format manual sendiri untuk kes mudah macam ni (HH:MM), lagi predictable & boleh audit.
+
+**Verify:** reload, confirm "⏱ Akan pukul 20:49 (43m lagi)" — jam & countdown dua-dua betul sekarang.
