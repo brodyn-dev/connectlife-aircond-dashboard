@@ -1,0 +1,237 @@
+"""Local dashboard untuk monitor & control aircond Hisense ConnectLife.
+
+Run: venv/Scripts/python.exe app.py
+Buka: http://127.0.0.1:5000
+"""
+
+import datetime as dt
+
+from flask import Flask, jsonify, request
+
+import cl_client
+
+app = Flask(__name__)
+
+# Mapping raw ConnectLife property values <-> label mesra manusia.
+# Sumber: connectlife-ha mappings/009.yaml + 009-199.yaml + 009-105.yaml
+# (air conditioner base mapping + per-feature-code override, confirm dari
+# fetch GitHub repo oyvindwe/connectlife-ha — lihat PROGRESS.md).
+WORK_MODE = {0: "fan_only", 1: "heat", 2: "cool", 3: "dry", 4: "auto"}
+FAN_SPEED = {0: "auto", 5: "low", 6: "middle_low", 7: "medium", 8: "middle_high", 9: "high"}
+SWING_ANGLE = {0: "swing", 1: "auto", 2: "bottom", 3: "low", 4: "mid_low", 5: "mid_high", 6: "high", 7: "top"}
+SLEEP_MODE = {0: "off", 1: "general", 2: "for_old", 3: "for_young", 4: "for_kid"}
+TEMP_UNIT = {0: "celsius", 1: "fahrenheit"}
+
+WORK_MODE_REV = {v: k for k, v in WORK_MODE.items()}
+FAN_SPEED_REV = {v: k for k, v in FAN_SPEED.items()}
+SWING_ANGLE_REV = {v: k for k, v in SWING_ANGLE.items()}
+SLEEP_MODE_REV = {v: k for k, v in SLEEP_MODE.items()}
+TEMP_UNIT_REV = {v: k for k, v in TEMP_UNIT.items()}
+
+# 009-105.yaml (model AS-09TW2RLDTT00) narrows work_mode to these 4 (no heat).
+# Device lain (termasuk base 009.yaml / 009-199.yaml) dianggap sokong semua 5.
+FEATURE_MODE_OPTIONS = {
+    "105": ["fan_only", "cool", "dry", "auto"],
+}
+DEFAULT_MODE_OPTIONS = ["fan_only", "heat", "cool", "dry", "auto"]
+
+# t_temp_compensate: 4-bit signed-ish encoding dari 009.yaml.
+# 0=offset 0, 1..7=+1..+7, 9..15=-7..-1 (8 unused).
+TEMP_COMPENSATE_OPTIONS = [str(o) for o in range(-7, 8)]  # "-7".."7" (tak termasuk unused slot 8)
+
+
+def _encode_temp_compensate(offset: int) -> int:
+    return offset if offset >= 0 else offset + 16
+
+
+def _decode_temp_compensate(raw) -> int | None:
+    if raw is None:
+        return None
+    try:
+        raw = int(raw)
+    except (TypeError, ValueError):
+        return None
+    if raw == 8:
+        return None  # slot tak digunakan
+    return raw if raw <= 7 else raw - 16
+
+
+# Nama fault yang confirm maksud (dari konteks umum protocol Hisense/HVAC).
+# Lain-lain f_e_* ditunjuk guna raw key je — jangan invent makna yang tak pasti.
+FAULT_LABELS = {
+    "f_e_inwifi": "Isu sambungan WiFi (indoor)",
+    "f_e_intemp": "Sensor suhu indoor bermasalah",
+    "f_e_outtemp": "Sensor suhu outdoor bermasalah",
+    "f_e_incoiltemp": "Sensor suhu coil indoor bermasalah",
+    "f_e_outcoiltemp": "Sensor suhu coil outdoor bermasalah",
+    "f_e_infanmotor": "Motor kipas indoor bermasalah",
+    "f_e_inele": "Isu elektrik indoor",
+}
+# f_e_push ialah notification flag dalaman (disable dalam connectlife-ha), bukan fault sebenar.
+FAULT_IGNORE_KEYS = {"f_e_push"}
+
+
+def _json_safe(value):
+    if isinstance(value, dt.datetime):
+        return value.isoformat()
+    return value
+
+
+def _simplify(device: dict) -> dict:
+    status = device["status"]
+    feature_code = device["feature_code"]
+    mode_raw = status.get("t_work_mode")
+    fan_raw = status.get("t_fan_speed")
+    swing_raw = status.get("t_swing_angle")
+    sleep_raw = status.get("t_sleep")
+    temp_unit_raw = status.get("t_temp_type")
+    power_on = bool(status.get("t_power", 0))
+
+    active_faults = [
+        FAULT_LABELS.get(k, k)
+        for k, v in status.items()
+        if k.startswith("f_e_") and k not in FAULT_IGNORE_KEYS and v == 1
+    ]
+
+    humidity = status.get("f_humidity")
+    if humidity == 128:  # unknown_value per 009.yaml
+        humidity = None
+
+    return {
+        "name": device["name"],
+        "puid": device["puid"],
+        "feature_code": feature_code,
+        "online": device["online"],
+        "power": power_on,
+        "target_temp": status.get("t_temp"),
+        "current_temp": status.get("f_temp_in"),
+        "mode": WORK_MODE.get(mode_raw, mode_raw),
+        "mode_options": FEATURE_MODE_OPTIONS.get(feature_code, DEFAULT_MODE_OPTIONS),
+        "fan": FAN_SPEED.get(fan_raw, fan_raw),
+        "swing_angle": SWING_ANGLE.get(swing_raw, swing_raw),
+        "eco": bool(status.get("t_eco", 0)),
+        "super": bool(status.get("t_super", 0)),
+        "sleep": SLEEP_MODE.get(sleep_raw, sleep_raw),
+        # -- Advanced controls --
+        "fresh_air": bool(status.get("t_fresh_air", 0)),
+        "purify": bool(status.get("t_purify", 0)),
+        "fan_mute": bool(status.get("t_fan_mute", 0)),
+        "heat_8c": bool(status.get("t_8heat", 0)),
+        # t_dimmer inverted dalam mapping asal (raw 0 = lampu ON, 1 = OFF).
+        "display_light": status.get("t_dimmer") == 0,
+        "ai_mode": bool(status.get("t_tms", 0)),
+        "temp_unit": TEMP_UNIT.get(temp_unit_raw, temp_unit_raw),
+        "temp_compensate": _decode_temp_compensate(status.get("t_temp_compensate")),
+        # Syarat "available" (dari mapping YAML) — guna untuk disable toggle di UI.
+        "heat_8c_available": power_on and mode_raw == 1,
+        "fan_mute_available": power_on and mode_raw in (0, 1, 2),
+        "super_available": power_on and mode_raw in (1, 2),
+        "eco_available": power_on and (
+            mode_raw in (1, 2, 3) if feature_code == "199" else mode_raw in (0, 1, 2, 3)
+        ),
+        # -- Sensor (read-only) --
+        "humidity": humidity,
+        "voltage": status.get("f_votage"),
+        "current_ma": status.get("f_electricity"),
+        "power_output_w": status.get("f_heat_qvalue") if mode_raw == 1 else status.get("f_cool_qvalue"),
+        "faults": active_faults,
+        "timer": cl_client.get_timer(device["puid"]),
+        "raw_status": {k: _json_safe(v) for k, v in status.items()},
+    }
+
+
+@app.get("/")
+def index():
+    return app.send_static_file("index.html")
+
+
+@app.get("/api/devices")
+def api_devices():
+    devices = cl_client.get_devices()
+    return jsonify([_simplify(d) for d in devices])
+
+
+@app.post("/api/devices/<puid>/set")
+def api_set(puid: str):
+    body = request.get_json(force=True)
+    properties: dict[str, str] = {}
+
+    if "power" in body:
+        properties["t_power"] = "1" if body["power"] else "0"
+    if "target_temp" in body:
+        temp = int(body["target_temp"])
+        temp = max(16, min(32, temp))
+        properties["t_temp"] = str(temp)
+    if "mode" in body and body["mode"] in WORK_MODE_REV:
+        properties["t_work_mode"] = str(WORK_MODE_REV[body["mode"]])
+    if "fan" in body and body["fan"] in FAN_SPEED_REV:
+        properties["t_fan_speed"] = str(FAN_SPEED_REV[body["fan"]])
+    if "swing_angle" in body and body["swing_angle"] in SWING_ANGLE_REV:
+        properties["t_swing_angle"] = str(SWING_ANGLE_REV[body["swing_angle"]])
+    if "eco" in body:
+        properties["t_eco"] = "1" if body["eco"] else "0"
+    if "super" in body:
+        properties["t_super"] = "1" if body["super"] else "0"
+    if "sleep" in body and body["sleep"] in SLEEP_MODE_REV:
+        properties["t_sleep"] = str(SLEEP_MODE_REV[body["sleep"]])
+    if "fresh_air" in body:
+        properties["t_fresh_air"] = "1" if body["fresh_air"] else "0"
+    if "purify" in body:
+        properties["t_purify"] = "1" if body["purify"] else "0"
+    if "fan_mute" in body:
+        properties["t_fan_mute"] = "1" if body["fan_mute"] else "0"
+    if "heat_8c" in body:
+        properties["t_8heat"] = "1" if body["heat_8c"] else "0"
+    if "display_light" in body:
+        properties["t_dimmer"] = "0" if body["display_light"] else "1"
+    if "ai_mode" in body:
+        properties["t_tms"] = "1" if body["ai_mode"] else "0"
+    if "temp_unit" in body and body["temp_unit"] in TEMP_UNIT_REV:
+        properties["t_temp_type"] = str(TEMP_UNIT_REV[body["temp_unit"]])
+    if "temp_compensate" in body:
+        offset = max(-7, min(7, int(body["temp_compensate"])))
+        properties["t_temp_compensate"] = str(_encode_temp_compensate(offset))
+
+    if not properties:
+        return jsonify({"error": "no valid properties in request"}), 400
+
+    cl_client.set_properties(puid, properties)
+    return jsonify({"ok": True, "sent": properties})
+
+
+@app.post("/api/devices/<puid>/timer")
+def api_set_timer(puid: str):
+    body = request.get_json(force=True)
+    try:
+        minutes = float(body["minutes"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "minutes (number) diperlukan"}), 400
+    if minutes <= 0 or minutes > 24 * 60:
+        return jsonify({"error": "minutes mesti antara 1 dan 1440 (24 jam)"}), 400
+    turn_on = body.get("action") == "on"
+    result = cl_client.schedule_power(puid, minutes, turn_on)
+    return jsonify({"ok": True, "timer": result})
+
+
+@app.delete("/api/devices/<puid>/timer")
+def api_cancel_timer(puid: str):
+    cancelled = cl_client.cancel_timer(puid)
+    return jsonify({"ok": True, "cancelled": cancelled})
+
+
+@app.get("/api/options")
+def api_options():
+    return jsonify(
+        {
+            "mode": list(WORK_MODE_REV.keys()),
+            "fan": list(FAN_SPEED_REV.keys()),
+            "swing_angle": list(SWING_ANGLE_REV.keys()),
+            "sleep": list(SLEEP_MODE_REV.keys()),
+            "temp_unit": list(TEMP_UNIT_REV.keys()),
+            "temp_compensate": TEMP_COMPENSATE_OPTIONS,
+        }
+    )
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

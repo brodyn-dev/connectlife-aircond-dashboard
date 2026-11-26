@@ -1,0 +1,15 @@
+venv/
+.env
+__pycache__/
+*.pyc
+
+# Nameplate / app screenshot photos user upload semasa setup — bukan source code
+IMG_*.jpg
+Screenshot_*.jpg
+
+# Hallmark design-skill scratch/record files — bukan source code
+.hallmark/
+static/.hallmark/
+
+# Log runtime dashboard (auto-start)
+dashboard.log

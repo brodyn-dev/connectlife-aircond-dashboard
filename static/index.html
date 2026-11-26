@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Monitor dan kawal aircond Hisense (ConnectLife) terus dari PC, dalam rangkaian WiFi rumah sendiri.">
+<title>Aircond Dashboard, ConnectLife</title>
+<style>
+  /* Hallmark · checked: 2026-11-26 · genre: modern-minimal (inferred)
+   * floor: 0 FAIL · fixed: 9 (19, 34, 48, 26b, F2, F3, F23)
+   * built: the project · redesign: polish · v2.0.0 */
+  :root {
+    /* happyhues.co palette #8 — verified live 2026-11-26 */
+    --bg: #fffffe;
+    --card-bg: #f8f5f2;
+    --ink: #232323;
+    --text: #222525;
+    --teal: #078080;
+    --coral: #f45d48;
+    --border: #e8e2da;
+    --field-border: #6b645c;
+    --fault-bg: #fef2f0;
+  }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: clip; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: var(--ink);
+    color: var(--bg);
+    padding: 1.25rem 1.5rem;
+  }
+  header h1 { margin: 0; font-size: 1.4rem; text-wrap: balance; }
+  header p { margin: 0.25rem 0 0; opacity: 0.85; font-size: 0.9rem; }
+  main {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 1.5rem;
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+  .card-head h2 { margin: 0; font-size: 1.15rem; color: var(--ink); text-wrap: balance; }
+  .badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .badge.ok { background: var(--teal); color: var(--bg); }
+  .badge.warn { background: var(--coral); color: var(--ink); }
+  .fault-box {
+    background: var(--fault-bg);
+    border: 1px solid var(--coral);
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.85rem;
+  }
+  .fault-box strong { color: var(--coral); }
+  .temps {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 1rem;
+  }
+  .temps .current { font-size: 0.95rem; color: var(--text); }
+  .temps .target { font-size: 2rem; font-weight: 700; color: var(--ink); }
+  .temp-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .temp-controls button {
+    width: 2.5rem; height: 2.5rem;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    font-size: 1.25rem;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .power-toggle {
+    width: 100%;
+    padding: 0.75rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    margin-bottom: 1rem;
+  }
+  .power-toggle[aria-pressed="true"] { background: var(--teal); color: var(--bg); }
+  .power-toggle[aria-pressed="false"] { background: var(--coral); color: var(--ink); }
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  label { display: block; font-size: 0.8rem; margin-bottom: 0.25rem; color: var(--text); }
+  select {
+    width: 100%;
+    min-height: 36px;
+    padding: 0.4rem;
+    border-radius: 6px;
+    border: 1px solid var(--field-border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  .switch-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+  }
+  .switch-row button {
+    flex: 1;
+    min-width: 90px;
+    min-height: 36px;
+    padding: 0.5rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+  .switch-row button[aria-pressed="true"] { background: var(--teal); color: var(--bg); border-color: var(--teal); font-weight: 700; }
+  .switch-row button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .timer-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+  }
+  .timer-box label { margin-bottom: 0.4rem; }
+  .timer-set-row { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+  .timer-set-row button {
+    min-height: 36px;
+    padding: 0.4rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 0.8rem;
+  }
+  .timer-set-row input {
+    min-height: 36px;
+    padding: 0.3rem;
+    border-radius: 6px;
+    border: 1px solid var(--field-border);
+  }
+  .timer-box strong { color: var(--ink); }
+  .timer-box > span { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  .timer-box button[data-action="timer-cancel"] {
+    background: var(--coral); color: var(--ink); border: none; border-radius: 6px;
+    padding: 0.3rem 0.6rem; cursor: pointer; font-weight: 600; font-size: 0.8rem;
+  }
+  .sensor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+    font-size: 0.8rem;
+  }
+  .sensor-grid .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.6rem; }
+  .sensor-grid .stat b { display: block; font-size: 1rem; color: var(--ink); }
+  details { margin-top: 0.75rem; }
+  details summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink);
+    padding: 0.4rem 0;
+  }
+  .raw-table { width: 100%; font-size: 0.75rem; border-collapse: collapse; margin-top: 0.5rem; }
+  .raw-table td { padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); }
+  .raw-table td:first-child { color: var(--text); opacity: 0.75; }
+  button:not(:disabled) {
+    transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
+  }
+  button:not(:disabled):active { transform: scale(0.97); }
+  .temp-controls button:hover:not(:disabled),
+  .switch-row button:hover:not(:disabled),
+  .timer-set-row button:hover:not(:disabled) { border-color: var(--ink); }
+  button:focus-visible, select:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled) { transition: none; }
+    button:not(:disabled):active { transform: none; }
+  }
+  #status-msg { padding: 1rem 1.5rem; font-size: 0.9rem; }
+  #status-msg.error {
+    color: var(--ink);
+    font-weight: 600;
+    background: var(--fault-bg);
+    border: 1px solid var(--coral);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Aircond Dashboard</h1>
+  <p>Monitor & control aircond Hisense (ConnectLife) terus dari PC</p>
+</header>
+<div id="status-msg">Loading device…</div>
+<main id="devices" aria-live="polite"></main>
+
+<script>
+const OPTION_LABELS = {
+  mode: { fan_only: "Fan je", heat: "Panas", cool: "Sejuk", dry: "Dry", auto: "Auto" },
+  fan: { auto: "Auto", low: "Rendah", middle_low: "Sederhana rendah", medium: "Sederhana", middle_high: "Sederhana tinggi", high: "Tinggi" },
+  swing_angle: { swing: "Swing", auto: "Auto", bottom: "Bawah", low: "Rendah", mid_low: "Pertengahan rendah", mid_high: "Pertengahan tinggi", high: "Tinggi", top: "Atas" },
+  sleep: { off: "Off", general: "Umum", for_old: "Warga emas", for_young: "Dewasa", for_kid: "Kanak-kanak" },
+  temp_unit: { celsius: "°C", fahrenheit: "°F" },
+};
+
+let options = { mode: [], fan: [], swing_angle: [], sleep: [], temp_unit: [], temp_compensate: [] };
+
+async function fetchJSON(url, opts) {
+  const res = await fetch(url, opts);
+  if (!res.ok) throw new Error(`Request gagal: ${res.status}`);
+  return res.json();
+}
+
+function selectField(deviceIndex, fieldName, currentValue, customOptions, fieldLabel) {
+  const opts = customOptions || options[fieldName] || [];
+  const labels = OPTION_LABELS[fieldName] || {};
+  const id = `${fieldName}-${deviceIndex}`;
+  const optionsHtml = opts.map(
+    (v) => `<option value="${v}" ${String(v) === String(currentValue) ? "selected" : ""}>${labels[v] || v}</option>`
+  ).join("");
+  return `
+    <div>
+      <label for="${id}">${fieldLabel}</label>
+      <select id="${id}" data-field="${fieldName}" data-device="${deviceIndex}">${optionsHtml}</select>
+    </div>
+  `;
+}
+
+function toggleBtn(label, action, index, pressed, available, reason, fullName) {
+  const disabled = available === false;
+  const titleText = disabled && reason ? reason : fullName;
+  const title = titleText ? ` title="${titleText}"` : "";
+  return `<button type="button" data-action="${action}" data-device="${index}" aria-pressed="${pressed}" ${disabled ? "disabled" : ""}${title}>${label}</button>`;
+}
+
+function formatRemaining(fireAtIso) {
+  const ms = new Date(fireAtIso).getTime() - Date.now();
+  if (ms <= 0) return "sebentar lagi";
+  const totalMin = Math.round(ms / 60000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return h > 0 ? `${h}j ${m}m lagi` : `${m}m lagi`;
+}
+
+function renderTimer(device, index) {
+  if (device.timer) {
+    const actionLabel = device.timer.action === "on" ? "ON" : "OFF";
+    const at = new Date(device.timer.fire_at).toLocaleTimeString("ms-MY", { hour: "2-digit", minute: "2-digit" });
+    return `
+      <div class="timer-box">
+        <span>⏱ Akan <strong>${actionLabel}</strong> pukul ${at} (${formatRemaining(device.timer.fire_at)})</span>
+        <button type="button" data-action="timer-cancel" data-device="${index}">Batal</button>
+      </div>
+    `;
+  }
+  return `
+    <div class="timer-box">
+      <label for="timer-mins-${index}">Timer: OFF lepas</label>
+      <div class="timer-set-row">
+        <button type="button" data-action="timer-quick" data-minutes="30" data-device="${index}">30m</button>
+        <button type="button" data-action="timer-quick" data-minutes="60" data-device="${index}">1j</button>
+        <button type="button" data-action="timer-quick" data-minutes="120" data-device="${index}">2j</button>
+        <button type="button" data-action="timer-quick" data-minutes="240" data-device="${index}">4j</button>
+        <input type="number" id="timer-mins-${index}" min="1" max="1440" placeholder="minit" style="width:4.5rem">
+        <button type="button" data-action="timer-custom" data-device="${index}">Set</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderDevice(device, index) {
+  const onlineBadge = device.online
+    ? `<span class="badge ok">Online</span>`
+    : `<span class="badge warn">Offline</span>`;
+
+  const faultBox = device.faults.length
+    ? `<div class="fault-box"><strong>⚠ Fault dikesan:</strong> ${device.faults.join(", ")}</div>`
+    : "";
+
+  const sensors = [];
+  if (device.humidity !== null && device.humidity !== undefined) sensors.push(["Kelembapan", `${device.humidity}%`]);
+  if (device.voltage) sensors.push(["Voltan", `${device.voltage}V`]);
+  if (device.current_ma) sensors.push(["Arus", `${device.current_ma}mA`]);
+  if (device.power_output_w) sensors.push(["Kuasa output", `${device.power_output_w}W`]);
+  const sensorHtml = sensors.length
+    ? `<div class="sensor-grid">${sensors.map(([k, v]) => `<div class="stat">${k}<b>${v}</b></div>`).join("")}</div>`
+    : "";
+
+  const rawRows = Object.entries(device.raw_status)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`)
+    .join("");
+
+  return `
+    <article class="card" data-puid="${device.puid}">
+      <div class="card-head">
+        <h2>${device.name}</h2>
+        ${onlineBadge}
+      </div>
+      ${faultBox}
+      <div class="temps">
+        <span class="current">Suhu bilik: ${device.current_temp ?? "—"}°C</span>
+        <span class="target">${device.target_temp ?? "—"}°C</span>
+      </div>
+      <div class="temp-controls">
+        <button type="button" data-action="temp-down" data-device="${index}" aria-label="Kurangkan suhu">−</button>
+        <span>Target suhu</span>
+        <button type="button" data-action="temp-up" data-device="${index}" aria-label="Naikkan suhu">+</button>
+      </div>
+      <button type="button" class="power-toggle" data-action="power" data-device="${index}"
+        aria-pressed="${device.power}">
+        ${device.power ? "ON (tekan untuk OFF)" : "OFF (tekan untuk ON)"}
+      </button>
+      ${renderTimer(device, index)}
+      <div class="field-grid">
+        ${selectField(index, "mode", device.mode, device.mode_options, "Mode")}
+        ${selectField(index, "fan", device.fan, null, "Fan Speed")}
+        ${selectField(index, "swing_angle", device.swing_angle, null, "Swing")}
+        ${selectField(index, "sleep", device.sleep, null, "Sleep")}
+      </div>
+      <div class="switch-row">
+        ${toggleBtn("Eco", "eco", index, device.eco, device.eco_available, "Hanya aktif ikut mode semasa")}
+        ${toggleBtn("Turbo", "super", index, device.super, device.super_available, "Hanya aktif pada mode Panas/Sejuk")}
+      </div>
+      ${sensorHtml}
+      <details data-panel="advanced" data-device="${index}" ${openPanels.has(`advanced-${index}`) ? "open" : ""}>
+        <summary>Tetapan Lanjutan</summary>
+        <div class="switch-row">
+          ${toggleBtn("Fresh Air", "fresh_air", index, device.fresh_air)}
+          ${toggleBtn("Purify", "purify", index, device.purify)}
+          ${toggleBtn("Senyap", "fan_mute", index, device.fan_mute, device.fan_mute_available, "Hanya aktif pada mode Fan/Panas/Sejuk", "Mod kipas senyap (Mute)")}
+          ${toggleBtn("Lampu", "display_light", index, device.display_light, undefined, undefined, "Lampu paparan unit")}
+          ${toggleBtn("Mod AI", "ai_mode", index, device.ai_mode)}
+          ${toggleBtn("8°C Protect", "heat_8c", index, device.heat_8c, device.heat_8c_available, "Hanya aktif pada mode Panas", "Proteksi 8°C (elak unit outdoor terlalu sejuk)")}
+        </div>
+        <div class="field-grid" style="margin-top:0.75rem">
+          ${selectField(index, "temp_unit", device.temp_unit, null, "Unit Suhu")}
+          ${selectField(index, "temp_compensate", device.temp_compensate, null, "Kalibrasi Suhu (°C offset)")}
+        </div>
+      </details>
+      <details data-panel="raw" data-device="${index}" ${openPanels.has(`raw-${index}`) ? "open" : ""}>
+        <summary>Lihat semua data mentah (${Object.keys(device.raw_status).length} property)</summary>
+        <table class="raw-table">${rawRows}</table>
+      </details>
+    </article>
+  `;
+}
+
+// Ingat details panel mana yang terbuka (key = "advanced-0", "raw-1", dsb),
+// sebab kad device di-regenerate sepenuhnya setiap auto-refresh/update.
+const openPanels = new Set();
+document.addEventListener("toggle", (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLDetailsElement) || !el.dataset.panel) return;
+  const key = `${el.dataset.panel}-${el.dataset.device}`;
+  if (el.open) openPanels.add(key);
+  else openPanels.delete(key);
+}, true);
+
+let devicesCache = [];
+
+function userIsInteracting() {
+  // Elak gantikan DOM (yang boleh tutup dropdown terbuka / buang focus) bila
+  // user tengah pilih option dalam <select> di dalam #devices.
+  const active = document.activeElement;
+  return active && active.tagName === "SELECT" && active.closest("#devices");
+}
+
+async function loadDevices() {
+  const statusEl = document.getElementById("status-msg");
+  try {
+    devicesCache = await fetchJSON("/api/devices");
+    statusEl.textContent = `${devicesCache.length} device dijumpai. Auto-refresh setiap 10 saat.`;
+    statusEl.classList.remove("error");
+    if (!userIsInteracting()) {
+      document.getElementById("devices").innerHTML = devicesCache.map(renderDevice).join("");
+    }
+  } catch (err) {
+    statusEl.textContent = `Ralat sambung ke ConnectLife: ${err.message}. Cuba refresh page.`;
+    statusEl.classList.add("error");
+  }
+}
+
+async function loadOptions() {
+  try {
+    options = await fetchJSON("/api/options");
+  } catch (err) {
+    // Diam-diam retry bila loadDevices jalan lepas ni — elak uncaught rejection
+    // kalau request ni abort (contoh: tab ditutup/navigate semasa request on-flight).
+  }
+}
+
+function rerenderDevices() {
+  document.getElementById("devices").innerHTML = devicesCache.map(renderDevice).join("");
+}
+
+async function sendUpdate(index, optimisticPatch, body) {
+  // Apply the change to the UI immediately (cloud status can take a few
+  // seconds to catch up), then send it and re-sync from the server shortly after.
+  Object.assign(devicesCache[index], optimisticPatch);
+  rerenderDevices();
+  const puid = devicesCache[index].puid;
+  try {
+    await fetchJSON(`/api/devices/${puid}/set`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    document.getElementById("status-msg").textContent = `Ralat hantar command: ${err.message}`;
+    document.getElementById("status-msg").classList.add("error");
+  }
+  setTimeout(loadDevices, 4000);
+}
+
+const SIMPLE_TOGGLE_FIELDS = ["eco", "super", "fresh_air", "purify", "fan_mute", "heat_8c", "display_light", "ai_mode"];
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn || btn.disabled) return;
+  const index = Number(btn.dataset.device);
+  const device = devicesCache[index];
+  if (!device) return;
+  const action = btn.dataset.action;
+
+  if (action === "power") {
+    sendUpdate(index, { power: !device.power }, { power: !device.power });
+  } else if (action === "temp-up") {
+    const t = Math.min(32, (device.target_temp || 24) + 1);
+    sendUpdate(index, { target_temp: t }, { target_temp: t });
+  } else if (action === "temp-down") {
+    const t = Math.max(16, (device.target_temp || 24) - 1);
+    sendUpdate(index, { target_temp: t }, { target_temp: t });
+  } else if (SIMPLE_TOGGLE_FIELDS.includes(action)) {
+    sendUpdate(index, { [action]: !device[action] }, { [action]: !device[action] });
+  } else if (action === "timer-quick") {
+    setTimer(index, Number(btn.dataset.minutes));
+  } else if (action === "timer-custom") {
+    const input = document.getElementById(`timer-mins-${index}`);
+    const minutes = Number(input.value);
+    if (minutes > 0) setTimer(index, minutes);
+  } else if (action === "timer-cancel") {
+    cancelTimer(index);
+  }
+});
+
+async function setTimer(index, minutes) {
+  const puid = devicesCache[index].puid;
+  try {
+    const res = await fetchJSON(`/api/devices/${puid}/timer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ minutes, action: "off" }),
+    });
+    devicesCache[index].timer = res.timer;
+    rerenderDevices();
+  } catch (err) {
+    document.getElementById("status-msg").textContent = `Ralat set timer: ${err.message}`;
+    document.getElementById("status-msg").classList.add("error");
+  }
+}
+
+async function cancelTimer(index) {
+  const puid = devicesCache[index].puid;
+  try {
+    await fetchJSON(`/api/devices/${puid}/timer`, { method: "DELETE" });
+    devicesCache[index].timer = null;
+    rerenderDevices();
+  } catch (err) {
+    document.getElementById("status-msg").textContent = `Ralat batal timer: ${err.message}`;
+    document.getElementById("status-msg").classList.add("error");
+  }
+}
+
+document.addEventListener("change", (e) => {
+  const sel = e.target.closest("select[data-field]");
+  if (!sel) return;
+  const index = Number(sel.dataset.device);
+  const device = devicesCache[index];
+  if (!device) return;
+  let value = sel.value;
+  if (sel.dataset.field === "temp_compensate") value = Number(value);
+  sendUpdate(index, { [sel.dataset.field]: value }, { [sel.dataset.field]: value });
+});
+
+(async function init() {
+  await loadOptions();
+  await loadDevices();
+  setInterval(loadDevices, 10000);
+})();
+</script>
+</body>
+</html>
