@@ -87,7 +87,7 @@ def schedule_power(puid: str, minutes: float, turn_on: bool) -> dict[str, Any]:
     cancel_timer(puid)
     delay_seconds = minutes * 60
     future = asyncio.run_coroutine_threadsafe(_timer_job(puid, delay_seconds, turn_on), _loop)
-    fire_at = dt.datetime.now() + dt.timedelta(seconds=delay_seconds)
+    fire_at = dt.datetime.now(dt.UTC) + dt.timedelta(seconds=delay_seconds)
     entry = {"fire_at": fire_at, "action": "on" if turn_on else "off", "future": future}
     _timers[puid] = entry
     return {"fire_at": fire_at.isoformat(), "action": entry["action"]}

@@ -334,3 +334,17 @@ User perasan "Kalibrasi Suhu" Living room tunjuk -7 dan "patah balik" bila cuba 
 **Pelajaran penting (rujukan masa depan):** dua unit AC walaupun sama jenama/app boleh ada **set ciri sangat berbeza** (Office 68 raw property, Living room 29 je) — mana-mana UI/logic baru lepas ni **WAJIB check kewujudan key dulu**, jangan assume semua device ada semua property yang Office ada. Reka bentuk "null/missing = unsupported, bukan 0/off" ni patut jadi default assumption untuk projek ni selepas ni.
 
 **Verify:** reload browser, expand "Tetapan Lanjutan" Living room → confirm Swing, Kalibrasi Suhu, Fresh Air, Purify, Lampu, Mod AI, 8°C Protect semua tunjuk "Tidak disokong" (greyed, disabled) — betul-betul honest UI sekarang, bukan data palsu.
+
+## 2026-11-26 — Bug timer: countdown tunjuk "8j 47m lagi" untuk timer 1 jam (timezone bug)
+
+User set timer Living room pukul 19:49 untuk 1 jam (patut OFF ~20:49), tapi dashboard tunjuk "Akan OFF pukul 08:49 PTG (**8j 47m lagi**)" — jauh meleset dari patut ~47 minit.
+
+**Root cause:** `schedule_power()` dalam `cl_client.py` guna `dt.datetime.now()` (naive, tiada timezone info) untuk kira `fire_at`, then `.isoformat()` hantar string **tanpa offset** (contoh `"2026-11-26T20:49:22.104434"`) ke frontend. Browser JS `new Date(...)` untuk ISO datetime-string **tanpa timezone designator** interpret sebagai **UTC**, bukan local time — jadi bila `Date.now()` (UTC-aware) ditolak dengan "UTC-interpreted-tapi-sebenarnya-local" punya fire_at tu, hasilnya terlebih **8 jam** (sama dengan offset Malaysia UTC+8). Classic naive-datetime-serialization bug.
+
+**Penting:** ni cuma bug **paparan countdown** — scheduling asyncio.sleep() di backend guna nombor saat terus (bukan rujuk fire_at string), jadi command OFF sebenar akan tetap fire pada masa yang betul walaupun UI tunjuk countdown yang salah. Tapi perlu declare dengan jelas sebab boleh buat user confuse/risau timer tak berfungsi.
+
+**Fix:** `dt.datetime.now()` → `dt.datetime.now(dt.UTC)` — hasil `.isoformat()` sekarang ada offset eksplisit (`+00:00`), browser interpret dengan betul tak kira timezone sistem.
+
+**Side-effect restart:** sebab timer cuma hidup dalam memory process (`app.py`), restart untuk apply fix ni **terpaksa cancel timer sebenar user yang tengah jalan** (Living room, ~46 minit lagi). Dah re-create timer tu balik (46 minit) lepas restart supaya user punya niat asal (OFF lepas 1 jam dari 19:49) tetap terpenuhi — bukan just fix code dan lupakan state user.
+
+**Verify:** reload browser → confirm tunjuk "Akan OFF pukul 08:49 PTG (**46m** lagi)" — betul sekarang.
