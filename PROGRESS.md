@@ -398,3 +398,21 @@ Countdown tetap betul sepanjang masa sebab `Date.now() - fireAt.getTime()` (epoc
 **Pelajaran besar:** untuk apa-apa UI yang perlu paparkan "jam sebenar" kat user, **jangan** harap client JS timezone kalau app ni mungkin dibuka dengan privacy browser (LibreWolf/Tor/Firefox+RFP) — compute & format di server (yang jalan atas PC user sebenar, tak kena spoofing) dan hantar string siap, client cuma papar. Client-side Date tetap OK untuk kiraan **relatif/duration** (countdown, elapsed time) sebab tu immune dari spoofing timezone.
 
 **Verify:** confirm di browser pane aku "21:17 (52m lagi)" — betul. Tunggu confirm akhir dari user kat LibreWolf sebenar dia.
+
+## 2026-11-26 — End-of-session: integrity check + sync GitHub (lepas siri bug timer)
+
+Lepas siri fix bug timer (naive datetime → microsecond ISO → privacy-browser timezone spoofing), user minta sesi ditutup ikut langkah standard.
+
+**Integrity check:**
+- `git log` — 7 commit total, kerja selesai disimpan progresif (bukan satu commit besar di akhir).
+- Re-audit **seluruh git history** cari leaked secret (password/credential pattern) — bersih, `.env` tak pernah tracked langsung.
+- `git status` clean — semua perubahan dah commit, tiada yang tertinggal.
+
+**Health check:**
+- Dashboard reachable (`HTTP 200`), dua-dua device Office & Living room online.
+- Timer Living room (52 minit, set semasa debug) masih berjalan betul (`fire_at_local: 21:17`).
+- Auto-start file (`start_dashboard_silent.vbs`) masih ada dalam Windows Startup folder.
+
+**GitHub:** semua 7 commit dah push, `main` branch up-to-date dengan `origin/main`. Repo: https://github.com/brodyn-dev/connectlife-aircond-dashboard (private).
+
+**Status projek:** dashboard siap & stabil. Siri bug timer hari ni (3 lapisan: naive datetime, non-conformant ISO microsecond, privacy-browser UTC spoofing) semua confirm fixed dan verified. Tiada kerja outstanding buat masa ni.
