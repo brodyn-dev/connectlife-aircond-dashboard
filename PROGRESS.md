@@ -33,9 +33,16 @@
 | `summary()` baca semua baris mentah dalam tempoh | Pertimbang jadual ringkasan harian bila data besar (±500k baris/tahun) |
 | Anggaran kasar Living room | Boleh meleset ±15–30%; banding hari/hari sahaja |
 | Fail kunci `tailscale cert` pernah wujud dalam folder OneDrive | Dipadam segera, tak pernah di-commit; risiko rendah |
+| Satu commit lama ada nama hos Tailscale; mesej commit lama Melayu | Dibiarkan; tulis semula sejarah lagi hanya jika user mahu |
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-16 — Repo dijadikan public (README, lesen, bersih)
+
+**Apa:** README + 2 screenshot (`docs/screenshots/`), `requirements.txt` (diuji pada venv bersih), `NOTICE.md`, `LICENSE` (MIT), `.env.example` dan semua komen kod diterjemah ke English. `.claude/` dibuang dari repo dan di-gitignore. `start_dashboard_silent.vbs` kira path sendiri (guna shortcut dalam Startup, bukan salinan). Deskripsi + 7 topik ditetapkan; repo ditukar ke PUBLIC atas arahan user.
+**Kenapa:** user nak repo nampak profesional kepada orang luar. **Sejarah git:** 8 commit lama guna emel peribadi → ditulis semula kepada noreply GitHub (`filter-branch` + `push --force-with-lease`, sandaran dibuat dulu, kandungan fail sama). Hash commit bertukar; salinan clone lama perlu dipadam dan di-clone semula.
+**Belum selesai:** 1 commit lama masih ada nama hos Tailscale (tailnet sahaja, risiko rendah). Commit lama dalam Melayu dibiarkan; mulai kini commit English. CLAUDE.md global kini ada bahagian "Standard profesional".
 
 ## 2026-12-16 — Tamat sesi: rombak UI, Usage dan anggaran kos
 
