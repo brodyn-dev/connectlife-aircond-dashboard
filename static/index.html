@@ -223,7 +223,10 @@
   .stats dt { font-size: var(--label); color: var(--muted); }
   .stats dd { font-weight: 300; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.5rem; font-size: var(--label); color: var(--muted); }
-  .chart-scroll { overflow-x: auto; scrollbar-width: thin; padding-bottom: 0.25rem; }
+  .chart-wrap { display: flex; gap: 0.375rem; align-items: flex-start; }
+  .y-axis { flex: 0 0 auto; position: relative; width: 1.75rem; height: 140px; font-size: 0.6875rem; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .y-axis span { position: absolute; right: 0; transform: translateY(-50%); }
+  .chart-scroll { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: 0.25rem; }
   .chart { display: flex; gap: 4px; min-width: max-content; width: 100%; }
   .chart .col { flex: 1 0 18px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; padding: 0; border: 0; background: transparent; cursor: pointer; color: var(--muted); font: 400 0.75rem var(--sans); }
   .chart .area {
@@ -236,9 +239,11 @@
   .icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .seg.range { max-width: 360px; margin: 0 auto 1rem; }
   .chart .area i.future { background: transparent; border: 0; }
+  .chart.year { gap: 2px; }
+  .chart.year .lbl { font-size: 0.6875rem; }
   .chart.month { gap: 2px; }
-  .chart.month .col { flex-basis: 8px; overflow: visible; }
-  .chart.month .lbl { font-size: 0.6875rem; white-space: nowrap; min-height: 1.2em; }
+  .chart.month .col { flex-basis: 6px; overflow: visible; contain: inline-size; }
+  .chart.month .lbl { display: flex; justify-content: center; font-size: 0.6875rem; white-space: nowrap; min-height: 1.2em; }
   .chart .area i.nodata { background: transparent; border: 1px dashed var(--line-strong); border-bottom: 0; height: 6px !important; }
   .chart .col[aria-pressed="true"] .area i { background: var(--accent); }
   .chart .col[aria-pressed="true"] .lbl { color: var(--text); font-weight: 600; }
@@ -752,7 +757,9 @@ function usagePanel(dev, active) {
   const lastWithData = [...buckets].reverse().find((b) => b.recorded_s > 0);
   const sel = buckets.find((b) => b.key === selKey) || buckets.find((b) => b.key === todayKey) || lastWithData || buckets[0];
   const unit = usageRange === "year" ? "month" : "day";
-  const max = Math.max(MAX_FLOOR[usageRange], ...buckets.map((b) => b.on_s));
+  // Round the axis top up to an even number of hours so the middle gridline is a whole hour too.
+  const max = Math.ceil(Math.max(MAX_FLOOR[usageRange], ...buckets.map((b) => b.on_s)) / 7200) * 7200;
+  const axisH = (s) => (s === 0 ? "0" : `${s / 3600}h`);
   const hasEst = buckets.some((b) => b.est_kwh !== null);
   const total = buckets.reduce((a, b) => a + b.on_s, 0);
   const used = buckets.reduce((a, b) => a + b.used, 0);
@@ -799,8 +806,11 @@ function usagePanel(dev, active) {
       <h2>${esc(dev.name)}</h2>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}
         <div><dt>Rate</dt><dd>${tariff ? `<button type="button" class="rate-btn" data-action="open-sheet" data-sheet="tariff" data-device="0" aria-label="Edit electricity rate, currently ${tariff.sen_per_kwh} sen per kilowatt-hour">${tariff.sen_per_kwh}<small> sen/kWh</small></button>` : "—"}</dd></div></dl>
-      <div class="chart-head"><span>${heading}</span><span>Max ${fmtDur(max)}</span></div>
-      <div class="chart-scroll"><div class="chart ${usageRange}" role="group" aria-label="${heading}">${cols}</div></div>
+      <div class="chart-head"><span>${heading}</span></div>
+      <div class="chart-wrap">
+        <div class="y-axis" aria-hidden="true"><span style="top:0">${axisH(max)}</span><span style="top:50%">${axisH(max / 2)}</span><span style="top:100%">${axisH(0)}</span></div>
+        <div class="chart-scroll"><div class="chart ${usageRange}" role="group" aria-label="${heading}">${cols}</div></div>
+      </div>
       <p class="chart-detail" aria-live="polite">${detail}</p>
       <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}.${rough !== null ? " This unit reports no electrical data, so its energy is a rough guess: the other unit's average energy per hour on, scaled by the rated input power on the nameplates (both 1HP inverter). Treat it as indicative only." : hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p>
       <details class="raw" data-panel="usage-table" ${usageTableOpen ? "open" : ""}>

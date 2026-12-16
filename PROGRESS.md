@@ -37,6 +37,10 @@
 
 ## Log Round
 
+## 2026-12-16 — Paksi Y pada carta penggunaan
+
+**Apa:** carta ada paksi Y tetap di kiri (jam: atas, tengah, 0) sejajar dengan dua garis grid; teks "Max ..." di atas kanan dibuang. Paksi dibulatkan ke jam genap (`Math.ceil(max / 7200) * 7200`) supaya garis tengah pun nombor bulat (Month minimum 4h, Year minimum 40h). **Kesan sampingan dibetulkan:** paksi makan ruang sehingga 31 lajur hari dan 12 bulan tergolek ke tepi pada fon 375px. Lebar lajur hari dipisahkan daripada lebar label (`contain: inline-size`, `flex-basis: 6px`), jurang Year 2px (skala 4px linter). Disemak pada 375px dan desktop: tiada skrol mendatar untuk Month dan Year, lint bersih.
+
 ## 2026-12-16 — Kadar tarif disahkan dengan bil sebenar
 
 **Apa:** bil TNB Nov 2026 (kekal di luar repo; `*.pdf` di-gitignore) mengesahkan tiga komponen kadar asas. Rebat EEI (−RM0.225/kWh pada 276 kWh) tak ada dalam app, jadi kadar lalai terlalu tinggi ±2x untuk rumah ini. **Buat:** kadar user ditetapkan 21.9 sen (RM60.55 ÷ 276 kWh) melalui `/api/tariff`; nota dalam sheet Rate dikemas (EEI, AFA/SST >800 kWh) dan tak lagi kata sumber pihak ketiga. Purata bil enam bulan 22 hingga 24 sen/kWh; kos tambahan per kWh berubah ikut peringkat EEI, jadi angka ini purata bukan kadar tetap. Tiada data peribadi dari bil disalin ke repo.
