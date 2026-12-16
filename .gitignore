@@ -24,3 +24,6 @@ tariff.json
 
 # Local Claude Code settings
 .claude/
+
+# Personal documents (bills, statements): never commit
+*.pdf

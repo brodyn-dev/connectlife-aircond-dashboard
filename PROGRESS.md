@@ -9,7 +9,7 @@
 - **Akses fon:** PWA melalui Tailscale Serve (`https://<machine>.<tailnet>.ts.net/`, tailnet sahaja). Tailscale mesti ON pada fon; PC mesti hidup dan log masuk.
 - **UI:** tab Control | Usage, teks Inggeris, gaya Delivo gelap + aksen kuning, `sloplint --scope app` bersih. Kawalan padat satu skrin (Mode, Fan, Eco/Quiet/Turbo, Timer, More).
 - **Usage:** logger SQLite (`usage.db`, tiap minit) → paparan Month/Year dengan pemilih tempoh, Energy/Cost/Rate. Rekod bermula 2026-12-16.
-- **Anggaran kos:** kadar lalai 44.43 sen/kWh (boleh ubah dalam app, `tariff.json`). Living room tiada data arus → anggaran kasar daripada Office.
+- **Anggaran kos:** kadar lalai 44.43 sen/kWh = kadar asas, **disahkan dengan bil TNB sebenar (Nov 2026)**: tenaga 27.03 + kapasiti 4.55 + rangkaian 12.85. Bil tunjuk rebat EEI −22.5 sen/kWh (berperingkat ikut kWh) menjadikan purata sebenar ±22 sen/kWh untuk rumah ini (276 kWh = RM60.55); AFA, SST 8% dan caj runcit hanya >800 kWh. Kadar user ditetapkan ke 21.9 sen dalam `tariff.json` (gitignored). Lalai repo kekal 44.43 dengan nota EEI dalam app. Boleh ubah dalam app, `tariff.json`. Living room tiada data arus → anggaran kasar daripada Office.
 
 ## Keputusan tetap
 
@@ -26,7 +26,6 @@
 | Isu | Keadaan |
 |---|---|
 | Service worker gagal didaftar dalam Browser pane Claude | Mungkin had pane; belum disahkan dalam Brave/Chrome sebenar |
-| Angka tarif TNB belum disahkan dengan sumber rasmi | Dari laman pihak ketiga; laman rasmi dirender JS. Semak myenergystats.st.gov.my atau bil |
 | Aircond dihidupkan guna remote asal ikut direkod? | Jangkaan ya (cloud laporkan keadaan sebenar); belum diuji |
 | Dashboard tak start jika PC tersangkut di skrin login | Startup folder jalan lepas login sahaja |
 | Bulan/tahun lepas kosong | Normal, data bermula 2026-12-16; tak boleh diisi semula |
@@ -37,6 +36,10 @@
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-16 — Kadar tarif disahkan dengan bil sebenar
+
+**Apa:** bil TNB Nov 2026 (kekal di luar repo; `*.pdf` di-gitignore) mengesahkan tiga komponen kadar asas. Rebat EEI (−RM0.225/kWh pada 276 kWh) tak ada dalam app, jadi kadar lalai terlalu tinggi ±2x untuk rumah ini. **Buat:** kadar user ditetapkan 21.9 sen (RM60.55 ÷ 276 kWh) melalui `/api/tariff`; nota dalam sheet Rate dikemas (EEI, AFA/SST >800 kWh) dan tak lagi kata sumber pihak ketiga. Purata bil enam bulan 22 hingga 24 sen/kWh; kos tambahan per kWh berubah ikut peringkat EEI, jadi angka ini purata bukan kadar tetap. Tiada data peribadi dari bil disalin ke repo.
 
 ## 2026-12-16 — Repo dijadikan public (README, lesen, bersih)
 

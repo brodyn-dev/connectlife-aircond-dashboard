@@ -564,7 +564,7 @@ let rawOpen = false;
 function renderTariffSheet() {
   const t = tariff;
   return `
-    <p class="tariff-note">Cost = estimated kWh × this rate. The default <strong>${t.default_sen_per_kwh} sen/kWh</strong> is the base TNB domestic rate (energy 27.03 + capacity 4.55 + network 12.85). It leaves out AFA, service tax, EEI rebate, KWTBB and the retail charge, so your real marginal cost can be higher or lower.</p>
+    <p class="tariff-note">Cost = estimated kWh × this rate. The default <strong>${t.default_sen_per_kwh} sen/kWh</strong> is the base TNB domestic rate (energy 27.03 + capacity 4.55 + network 12.85). The Energy Efficiency Incentive (EEI) rebate is not included and can cut a typical household's average cost to roughly half, so check your bill. AFA, service tax and the retail charge only apply above 800 kWh a month.</p>
     <div class="sheet-sec">
       <label for="tariff-input">Rate (sen per kWh)</label>
       <div class="timer-row">
@@ -573,7 +573,7 @@ function renderTariffSheet() {
         <button type="button" data-action="tariff-reset" data-device="0" ${t.is_default ? "disabled" : ""}>Reset to default</button>
       </div>
     </div>
-    <p class="tariff-note">Figures come from third-party sites citing the Energy Commission; the official TNB page could not be read automatically. To tune it, use your own bill (total RM ÷ kWh) and save that rate here.</p>`;
+    <p class="tariff-note">The three base components match a real TNB bill (Nov 2026). To get your own rate, divide the bill total (RM) by the kWh used and save that here.</p>`;
 }
 
 function renderSheet() {
