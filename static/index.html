@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Monitor dan kawal aircond Hisense (ConnectLife) terus dari PC, dalam rangkaian WiFi rumah sendiri.">
 <title>Aircond Dashboard, ConnectLife</title>
+<meta name="theme-color" content="#0e0e0c">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aircond">
 <style>
   /* Hallmark · checked: 2026-12-16 · genre: modern-minimal (inferred) · scope: app
    * floor: 0 FAIL · built: the project · redesign: restyle · v2.0.0 */
@@ -26,7 +32,7 @@
     --panel-2: #1d1d1a;
     --glow: #2a2710;           /* kilau kuning-zaitun di puncak panel */
     --line: #2c2c27;
-    --line-strong: #4a4a42;
+    --line-strong: #77766b;  /* sempadan kawalan >=3:1 (WCAG 1.4.11) */
     --text: #ecebe3;           /* putih ditint hangat, bukan #fff */
     --muted: #a09f94;
     --accent: #f2d22e;         /* satu-satunya aksen: aksi utama, pilihan, status */
@@ -358,6 +364,7 @@
     button:not(:disabled) { transition: none; }
     button:not(:disabled):active { transform: none; }
   }
+  .empty { grid-column: 1 / -1; margin: 2rem 0; color: var(--muted); font-size: 1rem; line-height: 1.5; }
   @media (max-width: 420px) {
     .field-grid { grid-template-columns: 1fr; }
   }
@@ -369,8 +376,8 @@
   <p>Monitor &amp; control aircond Hisense (ConnectLife) terus dari PC</p>
 </header>
 <div class="stage">
-  <div id="status-msg">Loading device…</div>
-  <main id="devices" aria-live="polite"></main>
+  <div id="status-msg" role="status">Loading device…</div>
+  <main id="devices"></main>
 </div>
 
 <script>
@@ -561,6 +568,13 @@ document.addEventListener("toggle", (e) => {
 
 let devicesCache = [];
 
+function devicesHtml() {
+  if (!devicesCache.length) {
+    return `<p class="empty">Tiada device dijumpai dalam akaun ConnectLife ini. Semak akaun dalam .env atau cuba refresh.</p>`;
+  }
+  return devicesCache.map(renderDevice).join("");
+}
+
 function userIsInteracting() {
   // Elak gantikan DOM (yang boleh tutup dropdown terbuka / buang focus) bila
   // user tengah pilih option dalam <select> di dalam #devices.
@@ -572,10 +586,11 @@ async function loadDevices() {
   const statusEl = document.getElementById("status-msg");
   try {
     devicesCache = await fetchJSON("/api/devices");
-    statusEl.textContent = `${devicesCache.length} device dijumpai. Auto-refresh setiap 10 saat.`;
+    const msg = `${devicesCache.length} device dijumpai. Auto-refresh setiap 10 saat.`;
+    if (statusEl.textContent !== msg) statusEl.textContent = msg;   // elak screen reader umum semula tiap 10s
     statusEl.classList.remove("error");
     if (!userIsInteracting()) {
-      document.getElementById("devices").innerHTML = devicesCache.map(renderDevice).join("");
+      document.getElementById("devices").innerHTML = devicesHtml();
     }
   } catch (err) {
     statusEl.textContent = `Ralat sambung ke ConnectLife: ${err.message}. Cuba refresh page.`;
@@ -593,7 +608,7 @@ async function loadOptions() {
 }
 
 function rerenderDevices() {
-  document.getElementById("devices").innerHTML = devicesCache.map(renderDevice).join("");
+  document.getElementById("devices").innerHTML = devicesHtml();
 }
 
 async function sendUpdate(index, optimisticPatch, body) {
@@ -684,6 +699,11 @@ document.addEventListener("change", (e) => {
   if (sel.dataset.field === "temp_compensate") value = Number(value);
   sendUpdate(index, { [sel.dataset.field]: value }, { [sel.dataset.field]: value });
 });
+
+if ("serviceWorker" in navigator) {
+  // Hanya jalan pada konteks selamat (localhost atau HTTPS); diam kalau tak.
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
 
 (async function init() {
   await loadOptions();

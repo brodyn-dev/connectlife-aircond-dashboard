@@ -2,6 +2,10 @@
 
 > Entri terbaru letak ATAS. Baca ni dulu sebelum mula kerja apa-apa dalam projek ni.
 
+## 2026-12-16 — PWA (supaya boleh pasang sebagai app di fon)
+
+Tambah `static/manifest.webmanifest`, `static/sw.js`, `static/icons/*` (dijana dengan Pillow: tick scale kuning atas hitam, ada versi maskable), route `/manifest.webmanifest` & `/sw.js` dalam `app.py` (sw mesti dari root untuk scope `/`), dan link manifest + daftar SW dalam `index.html`. SW SENGAJA tak cache `/` dan `/api/*` (cuma font & ikon), supaya status aircond sentiasa live dan bug JS lama tak berulang. Server **kekal bind 127.0.0.1**. Akses dari fon: Tailscale (`tailscale serve --bg 5000` pada PC → HTTPS peribadi dalam tailnet, tiada port dibuka). Jangan tukar ke 0.0.0.0: tiada login, sesiapa dalam WiFi boleh kawal aircond. Perlu restart dashboard (stop_dashboard.bat lalu start) supaya route baru aktif. Belum diuji install sebenar pada fon.
+
 ## 2026-12-16 — Tukar design ke gaya "Delivo" (gelap + aksen kuning)
 
 User sakit mata dengan coral/oren Sélune → restyle ikut Behance "Delivo, Logistics Dashboard": latar gelap hangat `#0E0E0C`, panel bulat dengan kilau kuning-zaitun, satu aksen kuning `#F2D22E`, Hanken Grotesk 300/400/500/600 (self-host `static/fonts/hanken-*.ttf`; font Montserrat/Playfair dibuang). Header dimampatkan jadi bar nipis (kad nampak tanpa scroll). Tambah skala tick 16–32°C (tick kuning = suhu sasaran) dan unit °C kecil di sebelah nombor (perubahan kecil pada template JS, logic sama). Timer tak lagi kotak-dalam-kotak. `sloplint --scope app`: 0/0/0. Disemak di browser pane; belum diuji telefon.

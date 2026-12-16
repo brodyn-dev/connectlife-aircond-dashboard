@@ -169,6 +169,22 @@ def index():
     return response
 
 
+@app.get("/manifest.webmanifest")
+def pwa_manifest():
+    response = app.send_static_file("manifest.webmanifest")
+    response.headers["Content-Type"] = "application/manifest+json"
+    return response
+
+
+@app.get("/sw.js")
+def pwa_service_worker():
+    # Mesti dilayan dari root supaya scope service worker = "/" (bukan "/static/").
+    response = app.send_static_file("sw.js")
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Content-Type"] = "text/javascript"
+    return response
+
+
 @app.get("/api/devices")
 def api_devices():
     devices = cl_client.get_devices()
