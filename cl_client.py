@@ -1,11 +1,10 @@
 """Background asyncio loop holding one ConnectLifeApi session, reused across
 Flask requests so we don't re-login on every click.
 
-Juga implement "timer" (auto on/off lepas N minit) sendiri di sini, sebab
-ConnectLife punya reverse-engineered API TIDAK ada property/endpoint timer
-yang confirmed (dah check mappings library + GitHub issues — tiada). Jadi
-timer ni cuma jalan selagi app.py ini running — bukan simpan kat cloud macam
-timer dalam app rasmi.
+Also implements the "timer" (auto on/off after N minutes) here, because the
+reverse-engineered ConnectLife API has no confirmed timer property or endpoint
+(the library mappings and GitHub issues were checked). So timers only run while
+this app is running; they are not stored in the cloud like the official app's timers.
 """
 
 import asyncio
@@ -85,18 +84,18 @@ async def _timer_job(puid: str, delay_seconds: float, turn_on: bool) -> None:
 def _timer_payload(fire_at_utc: dt.datetime, fire_at_local: dt.datetime, action: str) -> dict[str, Any]:
     return {
         "fire_at": fire_at_utc.isoformat(timespec="seconds"),
-        # Jam HH:MM dikira di SINI (local system clock PC ini), bukan harap
-        # browser client — browser privasi (LibreWolf/Firefox resistFingerprinting
-        # dll) sengaja spoof timezone JS ke UTC, jadi getHours() client-side
-        # tak boleh dipercayai untuk paparan jam mutlak. Countdown (client-side,
-        # ms-diff) selamat sebab dua-dua bucuk kena spoofing yang sama.
+        # The HH:MM clock time is computed HERE (this PC's local clock), not in the
+        # browser: privacy browsers (LibreWolf, Firefox resistFingerprinting, etc.)
+        # deliberately spoof the JS timezone to UTC, so client-side getHours() cannot
+        # be trusted for an absolute time. A countdown (client-side, ms difference)
+        # is safe because both ends are spoofed the same way.
         "fire_at_local": fire_at_local.strftime("%H:%M"),
         "action": action,
     }
 
 
 def schedule_power(puid: str, minutes: float, turn_on: bool) -> dict[str, Any]:
-    """Jadualkan auto on/off lepas `minutes` minit. Gantikan timer sedia ada kalau ada."""
+    """Schedule an auto on/off after `minutes` minutes. Replaces an existing timer if there is one."""
     cancel_timer(puid)
     delay_seconds = minutes * 60
     future = asyncio.run_coroutine_threadsafe(_timer_job(puid, delay_seconds, turn_on), _loop)

@@ -5,7 +5,7 @@
 ## Status semasa
 
 - **Siap & berfungsi.** Flask dashboard di `127.0.0.1:5000`, auto-start melalui Startup folder Windows (perlu log masuk Windows). Kod dah di-push ke GitHub (`main`).
-- **Akses fon:** PWA melalui Tailscale Serve (`https://desk-hafizz.taildc233a.ts.net/`, tailnet sahaja). Tailscale mesti ON pada fon; PC mesti hidup dan log masuk.
+- **Akses fon:** PWA melalui Tailscale Serve (`https://<machine>.<tailnet>.ts.net/`, tailnet sahaja). Tailscale mesti ON pada fon; PC mesti hidup dan log masuk.
 - **UI:** tab Control | Usage, teks Inggeris, gaya Delivo gelap + aksen kuning, `sloplint --scope app` bersih. Kawalan padat satu skrin (Mode, Fan, Eco/Quiet/Turbo, Timer, More).
 - **Usage:** logger SQLite (`usage.db`, tiap minit) → paparan Month/Year dengan pemilih tempoh, Energy/Cost/Rate. Rekod bermula 2026-12-16.
 - **Anggaran kos:** kadar lalai 44.43 sen/kWh (boleh ubah dalam app, `tariff.json`). Living room tiada data arus → anggaran kasar daripada Office.

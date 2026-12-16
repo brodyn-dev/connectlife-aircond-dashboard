@@ -209,7 +209,7 @@
   .raw-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .raw-table td:first-child { color: var(--muted); }
 
-  /* ===== Penggunaan: carta bar harian ===== */
+  /* ===== Usage: daily bar chart ===== */
   .usage-panel:not([data-active]) { display: none; }
   .usage-panel { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 28px; padding: 1.25rem; }
   .usage-panel h2 { font-weight: 300; font-size: 1.5rem; letter-spacing: -0.025em; }
@@ -336,7 +336,7 @@ const OPTION_LABELS = {
   sleep: { off: "Off", general: "General", for_old: "Elderly", for_young: "Adult", for_kid: "Child" },
   temp_unit: { celsius: "°C", fahrenheit: "°F" },
 };
-// Kelajuan kipas disusun menaik (low < ... < high), jadi nombor pendek 1-5 jujur dan muat dalam satu baris.
+// Fan speeds are ordered ascending (low < ... < high), so the short numbers 1-5 are honest and fit on one row.
 const FAN_SHORT = { auto: "Auto", low: "1", middle_low: "2", medium: "3", middle_high: "4", high: "5" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SIMPLE_TOGGLE_FIELDS = ["eco", "super", "fresh_air", "purify", "fan_mute", "heat_8c", "display_light", "ai_mode"];
@@ -355,7 +355,7 @@ let usageRange = "month";
 let usageMeta = null;       // { today, recording_since } dari respons terakhir
 let usageTableOpen = false;
 let sheetState = null;      // { type: "timer" | "adv", index }
-let chartScroll = null;       // kedudukan skrol carta, HANYA jika pengguna sendiri skrol
+let chartScroll = null;       // chart scroll position, ONLY if the user scrolled it themselves
 
 const pendingTemp = {};     // indeks -> suhu sasaran belum dihantar (nyahlantun)
 const tempTimers = {};
@@ -368,7 +368,7 @@ async function fetchJSON(url, opts) {
 
 function setStatus(text, isError) {
   const el = $("#status-msg");
-  if (el.textContent !== text) el.textContent = text;   // elak screen reader umum semula tiap 10s
+  if (el.textContent !== text) el.textContent = text;   // avoid the screen reader re-announcing every 10s
   el.classList.toggle("error", !!isError);
 }
 
@@ -379,7 +379,7 @@ function fmtDur(sec) {
   return h > 0 ? `${h}h ${m % 60}m` : `${m}m`;
 }
 function fmtDate(iso) {
-  // Tarikh datang dari server (zon masa tempatan PC); jangan kira dari Date klien.
+  // The date comes from the server (the PC's local time zone); do not compute it from the client Date.
   const [, mo, d] = iso.split("-");
   return `${MONTHS[Number(mo) - 1]} ${Number(d)}`;
 }
@@ -496,9 +496,9 @@ function renderPicker() {
 function renderTimerSheet(device, index) {
   if (device.timer) {
     const actionLabel = device.timer.action === "on" ? "ON" : "OFF";
-    // Jam (HH:MM) dikira server-side (fire_at_local): JANGAN kira dari Date client-side di sini.
-    // Browser privasi (LibreWolf, Firefox resistFingerprinting, Tor dll) spoof timezone JS ke UTC,
-    // jadi getHours()/Intl di client tak boleh dipercayai untuk jam mutlak (bug ini pernah berlaku).
+    // The clock time (HH:MM) is computed server-side (fire_at_local): do NOT compute it from the client-side Date here.
+    // Privacy browsers (LibreWolf, Firefox resistFingerprinting, Tor, etc.) spoof the JS timezone to UTC,
+    // so getHours()/Intl on the client cannot be trusted for an absolute time (this bug has happened).
     return `
       <p class="timer-now">Will turn <strong>${actionLabel}</strong> at ${esc(device.timer.fire_at_local)} (${formatRemaining(device.timer.fire_at)}).</p>
       <button type="button" class="btn danger" data-action="timer-cancel" data-device="${index}">Cancel timer</button>`;
@@ -580,7 +580,7 @@ function renderSheet() {
   if (!sheetState) return;
   if (sheetState.type === "tariff") {
     $("#sheet-title").textContent = "Electricity rate";
-    if (!sheetState.rendered) { $("#sheet-body").innerHTML = renderTariffSheet(); sheetState.rendered = true; }   // sekali sahaja per bukaan, supaya nilai yang ditaip tak terpadam
+    if (!sheetState.rendered) { $("#sheet-body").innerHTML = renderTariffSheet(); sheetState.rendered = true; }   // once per opening, so typed values are not erased
     return;
   }
   const device = devicesCache[sheetState.index];
@@ -607,7 +607,7 @@ sheetEl.addEventListener("close", () => {
   }
 });
 
-/* ---------- Penggunaan: carta harian ---------- */
+/* ---------- Usage: daily chart ---------- */
 function renderUsage() {
   const el = $("#usage-body");
   if (usageError && !usageData) { el.innerHTML = `<p class="msg error">Could not load usage data: ${esc(usageError)}</p>`; return; }
@@ -624,7 +624,7 @@ function renderUsage() {
   });
 }
 
-const MAX_FLOOR = { month: 4 * 3600, year: 40 * 3600 };   // paksi minimum supaya bar kecil tak nampak penuh
+const MAX_FLOOR = { month: 4 * 3600, year: 40 * 3600 };   // minimum axis so a small bar does not look full
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 let tariff = null;       // { sen_per_kwh, default_sen_per_kwh, is_default } dari server
 let usageMonth = null;   // "YYYY-MM" dipilih; null = bulan semasa (ikut server)
@@ -672,7 +672,7 @@ function renderPeriod() {
 }
 
 function bucketsFor(dev) {
-  // Server beri senarai hari (tarikh tempatan PC). Kumpul ikut julat; JANGAN guna Date klien untuk "hari ini".
+  // The server gives the list of days (the PC's local dates). Group by range; do NOT use the client Date for "today".
   const days = dev.days;
   const today = usageData.today;
   const mk = (key, label, list) => {
@@ -692,7 +692,7 @@ function bucketsFor(dev) {
   if (usageRange === "month") {
     const ym = pickedMonth();
     const [y, m] = ym.split("-").map(Number);
-    const total = new Date(Date.UTC(y, m, 0)).getUTCDate();   // bilangan hari dalam bulan (UTC, tiada kesan zon masa)
+    const total = new Date(Date.UTC(y, m, 0)).getUTCDate();   // number of days in the month (UTC, no time zone effect)
     const byDate = Object.fromEntries(days.map((d) => [d.date, d]));
     const out = [];
     for (let n = 1; n <= total; n++) {
@@ -719,12 +719,12 @@ function bucketName(b) {
   return `${MONTHS[Number(b.key.slice(5)) - 1]} ${b.key.slice(0, 4)}`;
 }
 
-// Kuasa input pada label unit (W), ikut feature_code. Guna untuk anggaran kasar unit yang tak lapor voltan/arus.
+// Rated input power from the unit label (W), keyed by feature_code. Used for the rough estimate of a unit that reports no voltage/current.
 // 199 = Office AS10E4KAA (900 W), 105 = Living room AI10KAGS2 (830 W); kedua-duanya 1HP inverter R32 Hisense.
 const NAMEPLATE_W = { 199: 900, 105: 830 };
 
 function roughFactor(dev) {
-  // kWh sesaat-buka: purata unit rujukan (ada data arus) dalam tempoh yang sama, diskala ikut nisbah kuasa label.
+  // kWh per second on: the average of the reference unit (which has current data) over the same period, scaled by the label power ratio.
   if (dev.days.some((d) => d.est_kwh !== null)) return null;   // unit ini ada bacaan sendiri
   const code = (devicesCache.find((d) => d.puid === dev.puid) || {}).feature_code;
   if (!NAMEPLATE_W[code]) return null;
@@ -780,7 +780,7 @@ function usagePanel(dev, active) {
 
   const stats = [["Total on", fmtDur(total)], ["Days used", String(used)], ["Avg per used day", fmtDur(avg)]];
   {
-    // Selalu 6 sel supaya kedua-dua unit sejajar; unit tanpa data arus tunjuk n/a (bukan 0).
+    // Always 6 cells so both units line up; a unit without current data shows n/a (not 0).
     const kwh = buckets.reduce((a, b) => a + (b.est_kwh || 0), 0);
     stats.push([`Energy (${tag})`, hasEst ? `${kwh.toFixed(2)}<small> kWh</small>` : "n/a"]);
     stats.push([`Cost (${tag})`, hasEst && tariff ? rm(kwh) : "n/a"]);
@@ -847,7 +847,7 @@ function renderAll() {
   }
 }
 
-/* ---------- Hash: tab & unit dalam URL ---------- */
+/* ---------- Hash: tab and unit in the URL ---------- */
 function readHash() {
   const m = location.hash.match(/^#(control|usage)(?:\/(\d+))?$/);
   view = m ? m[1] : "control";
@@ -858,7 +858,7 @@ window.addEventListener("hashchange", () => { readHash(); renderAll(); });
 
 /* ---------- Data ---------- */
 function userIsInteracting() {
-  // Elak gantikan DOM (tutup dropdown / padam nombor yang sedang ditaip) semasa pengguna pilih/menaip.
+  // Avoid replacing the DOM (closing a dropdown / erasing a number being typed) while the user is choosing or typing.
   const a = document.activeElement;
   return a && (a.tagName === "SELECT" || a.tagName === "INPUT") && a.closest("#devices, #sheet-body");
 }
@@ -866,7 +866,7 @@ function userIsInteracting() {
 async function loadDevices() {
   try {
     const fresh = await fetchJSON("/api/devices");
-    for (const [i, t] of Object.entries(pendingTemp)) if (fresh[i]) fresh[i].target_temp = t;  // jangan batalkan tekanan +/- yang belum dihantar
+    for (const [i, t] of Object.entries(pendingTemp)) if (fresh[i]) fresh[i].target_temp = t;  // do not cancel a +/- press that has not been sent yet
     devicesCache = fresh;
     loaded = true;
     setStatus(`${devicesCache.length} devices found. Auto-refresh every 10 seconds.`, false);
@@ -881,7 +881,7 @@ async function loadOptions() {
   try {
     options = await fetchJSON("/api/options");
   } catch (err) {
-    // Diam-diam; loadDevices jalan lepas ni (elak uncaught rejection kalau request abort).
+    // Silent; loadDevices runs after this (avoids an uncaught rejection if the request aborts).
   }
 }
 
@@ -890,21 +890,21 @@ async function loadUsage() {
   const period = range === "month" ? usageMonth : usageYear;
   const qs = range === "month" ? (period ? `month=${period}` : "month=" + (curMonth() || "")) : (period ? `year=${period}` : "year=" + (curYear() || ""));
   try {
-    // Kali pertama (belum tahu "hari ini" dari server): minta 1 hari dahulu untuk dapat tarikh & mula rekod.
+    // First time (the server's "today" is not known yet): ask for 1 day first to get the date and the recording start.
     if (!usageMeta) {
       const head = await fetchJSON("/api/usage?days=1");
       usageMeta = { today: head.today, recording_since: head.recording_since };
     }
     const q = qs.endsWith("=") ? (range === "month" ? `month=${curMonth()}` : `year=${curYear()}`) : qs;
     const data = await fetchJSON(`/api/usage?${q}`);
-    if (range !== usageRange || period !== (range === "month" ? usageMonth : usageYear)) return;   // pengguna dah tukar tempoh
+    if (range !== usageRange || period !== (range === "month" ? usageMonth : usageYear)) return;   // the user already changed the period
     usageMeta = { today: data.today, recording_since: data.recording_since };
     usageData = data;
     usageError = null;
   } catch (err) {
     usageError = err.message;
   }
-  if (document.activeElement?.id !== "period-select") renderPeriod();   // jangan tutup dropdown yang sedang dibuka
+  if (document.activeElement?.id !== "period-select") renderPeriod();   // do not close a dropdown that is open
   renderUsage();
 }
 
@@ -949,7 +949,7 @@ function setPeriod(value) {
 }
 
 function nudgeTemp(index, delta) {
-  // Kemas kini UI serta-merta, hantar SEKALI bila pengguna berhenti menekan (elak banjir arahan).
+  // Update the UI immediately, send ONCE when the user stops pressing (avoids flooding commands).
   const d = devicesCache[index];
   const t = Math.max(16, Math.min(32, (pendingTemp[index] ?? d.target_temp ?? 24) + delta));
   pendingTemp[index] = t;
@@ -1049,7 +1049,7 @@ document.addEventListener("change", (e) => {
   sendUpdate(index, { [sel.dataset.field]: value }, { [sel.dataset.field]: value });
 });
 
-// Ingat <details> yang terbuka (kad dijana semula setiap auto-refresh).
+// Remember which <details> are open (cards are regenerated on every auto-refresh).
 document.addEventListener("toggle", (e) => {
   const el = e.target;
   if (!(el instanceof HTMLDetailsElement)) return;
@@ -1058,7 +1058,7 @@ document.addEventListener("toggle", (e) => {
 }, true);
 
 if ("serviceWorker" in navigator) {
-  // Hanya jalan pada konteks selamat (localhost atau HTTPS); diam kalau tak.
+  // Only runs in a secure context (localhost or HTTPS); silent otherwise.
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 

@@ -1,7 +1,7 @@
-"""Test script: login ke ConnectLife cloud dan senaraikan semua device + status terkini.
+"""Test script: log in to the ConnectLife cloud and list every device with its current status.
 
 Run: venv/Scripts/python.exe list_devices.py
-Perlukan .env (salin dari .env.example) dengan CONNECTLIFE_EMAIL / CONNECTLIFE_PASSWORD.
+Needs a .env (copy .env.example) with CONNECTLIFE_EMAIL / CONNECTLIFE_PASSWORD.
 """
 
 import asyncio

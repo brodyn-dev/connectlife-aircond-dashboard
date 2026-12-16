@@ -1,8 +1,8 @@
-"""CLI ringkas untuk control aircond Hisense ConnectLife dari PC.
+"""Small CLI to control a Hisense ConnectLife air conditioner from the PC.
 
-Run: venv/Scripts/python.exe control.py <nama_device> [options]
+Run: venv/Scripts/python.exe control.py <device_name> [options]
 
-Contoh:
+Examples:
   venv/Scripts/python.exe control.py "Living room" --on
   venv/Scripts/python.exe control.py "Office" --off
   venv/Scripts/python.exe control.py "Office" --temp 24
@@ -43,7 +43,7 @@ async def main() -> None:
     )
     if target is None:
         names = ", ".join(a.device_nickname for a in appliances)
-        print(f"Device '{args.device}' tak jumpa. Device available: {names}")
+        print(f"Device '{args.device}' not found. Available devices: {names}")
         return
 
     properties: dict[str, str] = {}
@@ -64,7 +64,7 @@ async def main() -> None:
 
     print(f"Set {target.device_nickname}: {properties}")
     await api.update_appliance(target.puid, properties)
-    print("Dah hantar command.")
+    print("Command sent.")
 
 
 if __name__ == "__main__":

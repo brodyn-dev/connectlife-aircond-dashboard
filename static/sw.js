@@ -1,6 +1,6 @@
-// Service worker minimum: cuma untuk syarat install PWA + cache aset statik (font/ikon).
-// SENGAJA tak cache "/" (index.html, no-store) dan "/api/*": status aircond mesti
-// sentiasa live, dan JS lama tersangkut dalam cache pernah jadi bug (lihat PROGRESS.md).
+// Minimal service worker: only to satisfy PWA install and cache static assets (fonts/icons).
+// It deliberately does NOT cache "/" (index.html, no-store) or "/api/*": air conditioner
+// status must always be live, and stale JS stuck in a cache has been a bug before (see PROGRESS.md).
 const CACHE = "aircond-static-v1";
 
 self.addEventListener("install", () => self.skipWaiting());

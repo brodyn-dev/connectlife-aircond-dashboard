@@ -1,7 +1,7 @@
-"""Local dashboard untuk monitor & control aircond Hisense ConnectLife.
+"""Local dashboard to monitor and control Hisense ConnectLife air conditioners.
 
 Run: venv/Scripts/python.exe app.py
-Buka: http://127.0.0.1:5000
+Open: http://127.0.0.1:5000
 """
 
 import datetime as dt
@@ -40,7 +40,7 @@ DEFAULT_MODE_OPTIONS = ["fan_only", "heat", "cool", "dry", "auto"]
 
 # t_temp_compensate: 4-bit signed-ish encoding dari 009.yaml.
 # 0=offset 0, 1..7=+1..+7, 9..15=-7..-1 (8 unused).
-TEMP_COMPENSATE_OPTIONS = [str(o) for o in range(-7, 8)]  # "-7".."7" (tak termasuk unused slot 8)
+TEMP_COMPENSATE_OPTIONS = [str(o) for o in range(-7, 8)]  # "-7".."7" (excludes the unused slot 8)
 
 
 def _encode_temp_compensate(offset: int) -> int:
@@ -55,12 +55,12 @@ def _decode_temp_compensate(raw) -> int | None:
     except (TypeError, ValueError):
         return None
     if raw == 8:
-        return None  # slot tak digunakan
+        return None  # unused slot
     return raw if raw <= 7 else raw - 16
 
 
-# Nama fault yang confirm maksud (dari konteks umum protocol Hisense/HVAC).
-# Lain-lain f_e_* ditunjuk guna raw key je — jangan invent makna yang tak pasti.
+# Fault names whose meaning is confirmed (from common Hisense/HVAC protocol context).
+# Other f_e_* codes are shown by their raw key only: do not invent meanings that are not certain.
 FAULT_LABELS = {
     "f_e_inwifi": "Isu sambungan WiFi (indoor)",
     "f_e_intemp": "Sensor suhu indoor bermasalah",
@@ -70,7 +70,7 @@ FAULT_LABELS = {
     "f_e_infanmotor": "Motor kipas indoor bermasalah",
     "f_e_inele": "Isu elektrik indoor",
 }
-# f_e_push ialah notification flag dalaman (disable dalam connectlife-ha), bukan fault sebenar.
+# f_e_push is an internal notification flag (disabled in connectlife-ha), not a real fault.
 FAULT_IGNORE_KEYS = {"f_e_push"}
 
 
@@ -100,10 +100,10 @@ def _simplify(device: dict) -> dict:
     if humidity == 128:  # unknown_value per 009.yaml
         humidity = None
 
-    # Sesetengah model (contoh feature_code 105) tak laporkan sebahagian
-    # property langsung dalam status_list — bukan "0"/"off", tapi memang
-    # tiada ciri tu pada hardware. Kesan dari kehadiran raw key, supaya UI
-    # boleh tunjuk "Tidak disokong" dengan jelas, bukan default palsu.
+    # Some models (for example feature_code 105) do not report some properties
+    # in status_list at all: not "0"/"off", the hardware simply lacks the feature.
+    # Detect this from the presence of the raw key so the UI can show
+    # "Not supported" clearly instead of a false default.
     supported = {
         "temp_compensate": "t_temp_compensate" in status,
         "swing_angle": "t_swing_angle" in status,
@@ -139,13 +139,13 @@ def _simplify(device: dict) -> dict:
         "purify": bool(status.get("t_purify", 0)),
         "fan_mute": bool(status.get("t_fan_mute", 0)),
         "heat_8c": bool(status.get("t_8heat", 0)),
-        # t_dimmer inverted dalam mapping asal (raw 0 = lampu ON, 1 = OFF).
+        # t_dimmer is inverted in the original mapping (raw 0 = light ON, 1 = OFF).
         "display_light": status.get("t_dimmer") == 0,
         "ai_mode": bool(status.get("t_tms", 0)),
         "temp_unit": TEMP_UNIT.get(temp_unit_raw, temp_unit_raw),
         "temp_compensate": _decode_temp_compensate(status.get("t_temp_compensate")),
         "supported": supported,
-        # Syarat "available" (dari mapping YAML + hardware support) — guna untuk disable toggle di UI.
+        # "available" condition (from the YAML mapping + hardware support), used to disable toggles in the UI.
         "heat_8c_available": supported["heat_8c"] and power_on and mode_raw == 1,
         "fan_mute_available": supported["fan_mute"] and power_on and mode_raw in (0, 1, 2),
         "super_available": supported["super"] and power_on and mode_raw in (1, 2),
@@ -165,8 +165,8 @@ def _simplify(device: dict) -> dict:
 
 @app.get("/")
 def index():
-    # Dashboard ni masih aktif diubah — elak browser simpan versi lama index.html
-    # dalam cache (punca pernah jadi isu: user nampak JS lama walaupun dah refresh).
+    # Keep browsers from caching an old index.html (a stale cached script was once
+    # served even after a refresh).
     response = app.send_static_file("index.html")
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -181,7 +181,7 @@ def pwa_manifest():
 
 @app.get("/sw.js")
 def pwa_service_worker():
-    # Mesti dilayan dari root supaya scope service worker = "/" (bukan "/static/").
+    # Must be served from the root so the service worker scope is "/" (not "/static/").
     response = app.send_static_file("sw.js")
     response.headers["Cache-Control"] = "no-cache"
     response.headers["Content-Type"] = "text/javascript"
@@ -268,11 +268,11 @@ def api_usage():
     return jsonify(usage_log.summary(days, request.args.get("month"), request.args.get("year")))
 
 
-# --- Tarif elektrik (untuk anggaran kos). Kadar boleh diubah pengguna; disimpan dalam tariff.json (gitignored). ---
+# --- Electricity tariff (for the cost estimate). The user can change the rate; it is saved in tariff.json (gitignored). ---
 TARIFF_FILE = Path(__file__).with_name("tariff.json")
-# Kadar asas TNB domestik Semenanjung (RP4, mulai Julai 2025): tenaga 27.03 + kapasiti 4.55 + rangkaian 12.85 sen/kWh.
-# Tidak termasuk AFA, SST, EEI, KWTBB, caj runcit. Angka datang daripada laman pihak ketiga yang merujuk Suruhanjaya Tenaga;
-# laman rasmi TNB tak dapat dibaca secara automatik, jadi pengguna disarankan sahkan dengan bil sendiri.
+# Base TNB domestic rate, Peninsular Malaysia (RP4, from July 2025): energy 27.03 + capacity 4.55 + network 12.85 sen/kWh.
+# Excludes AFA, SST, EEI, KWTBB and the retail charge. The figures come from third-party sites citing Suruhanjaya Tenaga;
+# the official TNB site could not be read automatically, so users should check the rate against their own bill.
 DEFAULT_TARIFF_SEN = 44.43
 
 
@@ -328,5 +328,5 @@ def _usage_fetch() -> list[dict]:
 
 
 if __name__ == "__main__":
-    usage_log.start(_usage_fetch)  # rekod status tiap minit selagi app.py jalan
+    usage_log.start(_usage_fetch)  # record status every minute while app.py runs
     app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

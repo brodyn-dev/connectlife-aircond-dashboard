@@ -14,7 +14,7 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 - `static/index.html` — dashboard satu fail (HTML+CSS+JS): tab Control | Usage, sheet Timer/More, carta penggunaan. Gaya Delivo (gelap + aksen kuning), font Hanken Grotesk (`static/fonts/`).
 - `static/manifest.webmanifest`, `static/sw.js`, `static/icons/` — PWA (SW hanya cache font/ikon).
 - `control.py` / `list_devices.py` — skrip CLI ringkas untuk debug, bukan interface utama.
-- `run_dashboard.bat` / `start_dashboard_silent.vbs` / `stop_dashboard.bat` — auto-start (salinan `.vbs` dalam Startup folder Windows) dan stop/start manual.
+- `run_dashboard.bat` / `start_dashboard_silent.vbs` / `stop_dashboard.bat` — auto-start (shortcut ke `.vbs` dalam Startup folder Windows; `.vbs` kira path sendiri) dan stop/start manual.
 - `.env` (gitignored) — credential ConnectLife (kata laluan native, BUKAN Google SSO). `tariff.json`, `usage.db` — data pengguna, gitignored.
 - `docs/PROGRESS-ARCHIVE.md` — entri PROGRESS lama (2026-11-26).
 

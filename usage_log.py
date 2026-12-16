@@ -1,12 +1,12 @@
-"""Logger penggunaan aircond: rekod status tiap minit ke SQLite, kira jam buka per hari.
+"""Usage logger: records status every minute into SQLite and computes hours on per day.
 
-Kenapa sendiri: API ConnectLife tak simpan sejarah penggunaan untuk unit ni
-(endpoint tenaga pulangkan sifar semua; lihat PROGRESS.md), jadi data mesti
-direkod di sini dan hanya wujud dari saat logger mula jalan.
+Why our own: the ConnectLife API keeps no usage history for these units
+(the energy endpoint returns all zeros; see PROGRESS.md), so the data has to be
+recorded here and only exists from the moment the logger started.
 
-Jurang data: logger cuma merekod bila app.py jalan. Selang antara dua sampel
-yang lebih jauh dari MAX_GAP_S dianggap TIDAK DIKETAHUI (bukan ON, bukan OFF)
-dan tak dikira, supaya PC tidur/mati tak mereka-reka jam penggunaan.
+Data gaps: the logger only records while app.py runs. Two samples further apart
+than MAX_GAP_S are treated as UNKNOWN (neither ON nor OFF) and are not counted,
+so a sleeping or powered-off PC never invents usage hours.
 """
 
 import datetime as dt
@@ -18,7 +18,7 @@ from pathlib import Path
 
 DB_PATH = Path(__file__).with_name("usage.db")
 INTERVAL_S = 60
-MAX_GAP_S = 150  # >2.5 selang = ada jurang (PC off/dashboard tak jalan)
+MAX_GAP_S = 150  # >2.5 intervals = a gap (PC off / dashboard not running)
 
 _started = False
 _start_lock = threading.Lock()
@@ -54,7 +54,7 @@ def record(devices: list[dict]) -> None:
     rows = [
         (
             now, d["puid"], d.get("name"), int(bool(d.get("online"))),
-            int(bool(d.get("power"))) if d.get("online") else None,  # offline = status tak diketahui
+            int(bool(d.get("power"))) if d.get("online") else None,  # offline = status unknown
             d.get("mode"), d.get("target_temp"), d.get("current_temp"),
             d.get("voltage"), d.get("current_ma"),
         )
@@ -77,7 +77,7 @@ def start(fetch) -> None:
         while True:
             try:
                 record(fetch())
-            except Exception as exc:  # jangan biar logger crash-kan dashboard
+            except Exception as exc:  # never let the logger crash the dashboard
                 print(f"[usage_log] gagal rekod: {exc!r}", file=sys.stderr, flush=True)
             time.sleep(INTERVAL_S)
 
@@ -96,7 +96,7 @@ def _split_by_day(start_ts: float, end_ts: float):
 
 
 def _period(month, year, days, today):
-    """Pulangkan (hari pertama, bilangan hari). month='YYYY-MM' atau year='YYYY' (dihadkan ke hari ini); lalai: N hari terakhir."""
+    """Return (first day, number of days). month='YYYY-MM' or year='YYYY' (capped at today); default: the last N days."""
     try:
         if month:
             y, m = (int(x) for x in month.split("-"))
@@ -164,7 +164,7 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
         if prev is not None and 0 < row[0] - prev[0] <= MAX_GAP_S:
             add_interval(dev, prev, prev[0], row[0])
         prev_by_puid[puid] = row
-    for puid, last in prev_by_puid.items():  # selang yang sedang berjalan
+    for puid, last in prev_by_puid.items():  # the interval currently in progress
         if 0 < now - last[0] <= MAX_GAP_S:
             add_interval(per_dev[puid], last, last[0], now)
 
