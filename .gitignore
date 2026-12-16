@@ -21,3 +21,6 @@ usage.db-shm
 
 # Kadar tarif pengguna
 tariff.json
+
+# Local Claude Code settings
+.claude/
