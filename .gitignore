@@ -13,3 +13,8 @@ static/.hallmark/
 
 # Log runtime dashboard (auto-start)
 dashboard.log
+
+# Data penggunaan aircond (tabiat rumah, jangan commit)
+usage.db
+usage.db-wal
+usage.db-shm

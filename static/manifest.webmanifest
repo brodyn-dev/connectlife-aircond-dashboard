@@ -1,8 +1,8 @@
 {
   "name": "Aircond Dashboard",
   "short_name": "Aircond",
-  "description": "Monitor dan kawal aircond Hisense (ConnectLife)",
-  "lang": "ms",
+  "description": "Monitor and control Hisense air conditioners (ConnectLife)",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

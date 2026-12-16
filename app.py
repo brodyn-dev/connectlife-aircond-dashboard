@@ -9,6 +9,7 @@ import datetime as dt
 from flask import Flask, jsonify, request
 
 import cl_client
+import usage_log
 
 app = Flask(__name__)
 
@@ -259,6 +260,12 @@ def api_cancel_timer(puid: str):
     return jsonify({"ok": True, "cancelled": cancelled})
 
 
+@app.get("/api/usage")
+def api_usage():
+    days = request.args.get("days", 14, type=int)
+    return jsonify(usage_log.summary(days, request.args.get("month"), request.args.get("year")))
+
+
 @app.get("/api/options")
 def api_options():
     return jsonify(
@@ -273,5 +280,10 @@ def api_options():
     )
 
 
+def _usage_fetch() -> list[dict]:
+    return [_simplify(d) for d in cl_client.get_devices()]
+
+
 if __name__ == "__main__":
+    usage_log.start(_usage_fetch)  # rekod status tiap minit selagi app.py jalan
     app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

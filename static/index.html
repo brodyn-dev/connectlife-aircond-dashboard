@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Monitor dan kawal aircond Hisense (ConnectLife) terus dari PC, dalam rangkaian WiFi rumah sendiri.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Monitor and control your Hisense air conditioners (ConnectLife) from your PC.">
 <title>Aircond Dashboard, ConnectLife</title>
 <meta name="theme-color" content="#0e0e0c">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -13,13 +13,11 @@
 <meta name="apple-mobile-web-app-title" content="Aircond">
 <style>
   /* Hallmark · checked: 2026-12-16 · genre: modern-minimal (inferred) · scope: app
-   * floor: 0 FAIL · built: the project · redesign: restyle · v2.0.0 */
-  /* Rujukan: "Delivo, Logistics Dashboard" (Behance, Yevhen Vlasenko).
-   * Gelap hampir hitam yang hangat, panel bulat dengan kilau kuning-zaitun di atas,
-   * satu aksen kuning (ganti coral/oren yang memenatkan mata), font grotesk nipis
-   * (Hanken Grotesk 300 untuk nombor besar), nombor besar + unit kecil di sebelah,
-   * skala tanda tick ala "one mark = one shipment".
-   * Kontras: teks utama atas panel ~14:1, muted ~6:1, kuning atas ink gelap ~12:1. */
+   * floor: 0 FAIL · built: the project · redesign: full (app screen) · v2.0.0 */
+  /* Susun atur app (bukan halaman panjang): tab atas (2 destinasi, Material: <3 = tab),
+   * satu panel kawalan padat per unit, tetapan lanjutan & timer dalam sheet, penggunaan
+   * sebagai carta bar harian. Gaya visual: Delivo (gelap hangat + satu aksen kuning).
+   * Kontras: teks utama ~15:1, muted ~6.8:1, kuning atas ink ~12:1, sempadan kawalan >=3:1. */
   @font-face { font-family: "Hanken Grotesk"; font-weight: 300; font-display: swap; src: url("/static/fonts/hanken-300.ttf") format("truetype"); }
   @font-face { font-family: "Hanken Grotesk"; font-weight: 400; font-display: swap; src: url("/static/fonts/hanken-400.ttf") format("truetype"); }
   @font-face { font-family: "Hanken Grotesk"; font-weight: 500; font-display: swap; src: url("/static/fonts/hanken-500.ttf") format("truetype"); }
@@ -30,366 +28,332 @@
     --bg: #0e0e0c;
     --panel: #161614;
     --panel-2: #1d1d1a;
-    --glow: #2a2710;           /* kilau kuning-zaitun di puncak panel */
+    --glow: #26240f;
     --line: #2c2c27;
-    --line-strong: #77766b;  /* sempadan kawalan >=3:1 (WCAG 1.4.11) */
-    --text: #ecebe3;           /* putih ditint hangat, bukan #fff */
+    --line-strong: #77766b;
+    --text: #ecebe3;
     --muted: #a09f94;
-    --accent: #f2d22e;         /* satu-satunya aksen: aksi utama, pilihan, status */
-    --accent-ink: #15140a;     /* teks atas kuning */
-    --danger: #ff9a86;         /* offline / fault, teks & garis atas gelap */
+    --accent: #f2d22e;
+    --accent-ink: #15140a;
+    --danger: #ff9a86;
     --danger-bg: #2b1a16;
+    --scrim: #060605cc;
     --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --label: 0.875rem;
-    --pad: clamp(1rem, 4vw, 2.5rem);
+    --pad: clamp(1rem, 4vw, 2rem);
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { overflow-x: clip; }
   body {
     margin: 0;
+    min-height: 100dvh;
     font-family: var(--sans);
     font-weight: 400;
     color: var(--text);
     background: var(--bg);
     -webkit-font-smoothing: antialiased;
+    padding-bottom: env(safe-area-inset-bottom);
   }
+  h1, h2, h3, p, dl, dd { margin: 0; }
+  h1, h2 { text-wrap: balance; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* ===== Bar atas (nipis, supaya kad nampak tanpa scroll) ===== */
-  header {
-    padding: 1.25rem var(--pad);
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem 2rem;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--line);
+  /* ===== Bar app: nama + tab ===== */
+  .appbar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .appbar-in {
+    max-width: 1200px; margin: 0 auto; padding: 0.625rem var(--pad);
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   }
-  header h1 {
-    margin: 0;
-    font-weight: 300;
-    font-size: 2.25rem;
-    line-height: 1;
-    letter-spacing: -0.03em;
-    color: var(--text);
+  .appbar h1 { font-weight: 400; font-size: 1.75rem; letter-spacing: -0.03em; }
+  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; }
+  .tabs a {
+    flex: 1 1 0; justify-content: center;
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 1rem;
+    border-radius: 999px; color: var(--muted); text-decoration: none; font-weight: 500; font-size: 0.95rem;
   }
-  header p { margin: 0; font-size: 0.9rem; line-height: 1.4; color: var(--muted); }
+  .tabs a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
 
-  #status-msg {
-    padding: 0.9rem var(--pad) 0;
-    font-size: var(--label);
-    color: var(--muted);
-  }
+  #status-msg:not(.error) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #status-msg.error {
-    margin: 1rem var(--pad) 0;
-    padding: 0.9rem 1.25rem;
-    border-radius: 999px;
-    color: var(--text);
-    font-weight: 500;
-    background: var(--danger-bg);
-    border: 1px solid var(--danger);
-  }
-  main {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 1.25rem var(--pad) var(--pad);
-    display: grid;
-    gap: var(--pad);
-    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+    max-width: 1120px; margin: 0.75rem auto 0; padding: 0.75rem 1.25rem;
+    width: calc(100% - 2 * var(--pad));
+    border-radius: 16px; background: var(--danger-bg); border: 1px solid var(--danger);
+    font-size: 0.9rem; line-height: 1.45;
   }
 
-  /* ===== Panel ===== */
-  .card {
-    background: radial-gradient(120% 60% at 50% 0, var(--glow) 0, var(--panel) 70%);
-    border: 1px solid var(--line);
-    border-radius: 28px;
-    padding: clamp(1.25rem, 3vw, 2rem);
-  }
-  .card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 1.25rem;
-  }
-  .card-head h2 {
-    margin: 0;
-    font-weight: 300;
-    font-size: 2rem;
-    line-height: 1.1;
-    letter-spacing: -0.025em;
-    color: var(--text);
-    text-wrap: balance;
-  }
-  .badge {
-    font-size: var(--label);
-    font-weight: 500;
-    padding: 0.3rem 0.9rem;
-    border-radius: 999px;
-    white-space: nowrap;
-    background: transparent;
-  }
-  .badge.ok { border: 1px solid var(--accent); color: var(--accent); }
-  .badge.warn { border: 1px solid var(--danger); color: var(--danger); }
-  .fault-box {
-    background: var(--danger-bg);
-    border: 1px solid var(--danger);
-    border-radius: 16px;
-    padding: 0.7rem 1rem;
-    margin-bottom: 1rem;
-    font-size: 0.9rem;
-    line-height: 1.45;
-  }
-  .fault-box strong { color: var(--danger); }
+  main { padding: 1rem var(--pad) 2rem; }
+  .view { max-width: 520px; margin: 0 auto; }
+  
 
-  /* ===== Suhu ===== */
-  .temps {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 1rem;
-    padding: 1rem 0 0.5rem;
-    border-top: 1px solid var(--line);
+  /* ===== Pilih unit ===== */
+  .picker { max-width: 520px; margin-left: auto; margin-right: auto; display: flex; gap: 0.5rem; margin-bottom: 1rem; overflow-x: auto; scrollbar-width: none; }
+  .picker button {
+    flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 1.25rem; border-radius: 999px;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--text);
+    font: 500 0.95rem var(--sans); cursor: pointer; white-space: nowrap;
   }
-  .temps .current {
-    font-size: var(--label);
-    color: var(--muted);
-    padding-bottom: 0.6rem;
-  }
-  .temps .target {
-    font-weight: 300;
-    font-size: 4.5rem;
-    line-height: 0.95;
-    letter-spacing: -0.04em;
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-  }
-  .temps .target small {
-    font-size: 1.25rem;
-    letter-spacing: 0;
-    margin-left: 0.25rem;
-    color: var(--muted);
-  }
-  /* skala tick 16 hingga 32°C: tanda kuning = suhu sasaran */
-  .scale {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    height: 1.5rem;
-    margin-bottom: 1rem;
-  }
-  .scale i { width: 2px; height: 0.6rem; background: var(--line-strong); border-radius: 1px; }
-  .scale i.on { height: 1.5rem; background: var(--accent); }
-  .temp-controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
-  }
-  .temp-controls span { font-size: var(--label); color: var(--muted); }
-  .temp-controls button {
-    width: 3rem; height: 3rem;
-    border-radius: 50%;
-    border: 1px solid var(--line-strong);
-    background: transparent;
-    font: 300 1.5rem/1 var(--sans);
-    cursor: pointer;
-    color: var(--text);
-  }
-  .power-toggle {
-    width: 100%;
-    min-height: 3.25rem;
-    padding: 0.85rem 1rem;
-    border-radius: 999px;
-    font: 500 1rem/1.2 var(--sans);
-    cursor: pointer;
-    margin-bottom: 1.25rem;
-  }
-  .power-toggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
-  .power-toggle[aria-pressed="false"] { background: transparent; color: var(--text); border: 1px solid var(--line-strong); }
+  .picker button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .picker .off { color: var(--danger); font-weight: 400; margin-left: 0.4rem; }
+  .picker button[aria-pressed="true"] .off { color: var(--accent-ink); }
 
-  /* ===== Medan & pilihan ===== */
-  .field-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    margin-bottom: 1rem;
+  /* ===== Panel kawalan ===== */
+  .panel {
+    background: radial-gradient(120% 55% at 50% 0, var(--glow) 0, var(--panel) 70%);
+    border: 1px solid var(--line); border-radius: 28px; padding: 1.25rem;
   }
-  label {
-    display: block;
-    font-size: var(--label);
-    font-weight: 400;
-    margin-bottom: 0.4rem;
-    color: var(--muted);
+  .panel:not([data-active]) { display: none; }
+  .panel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; }
+  .ident-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  .panel h2 { font-weight: 400; font-size: 1.25rem; line-height: 1.2; letter-spacing: -0.025em; overflow-wrap: break-word; min-width: 0; }
+  .badge { font-size: 0.8125rem; font-weight: 500; padding: 0.15rem 0.7rem; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+  .badge.ok { color: var(--accent); border-color: var(--accent); }
+  .badge.warn { color: var(--danger); border-color: var(--danger); }
+  .sub { margin-top: 0.35rem; display: flex; gap: 0.25rem 1rem; flex-wrap: wrap; font-size: var(--label); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sub .state { font-weight: 600; color: var(--muted); }
+  .sub .state.on { color: var(--accent); }
+  .power {
+    width: 3.25rem; height: 3.25rem; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--text);
   }
+  .power[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .fault-box { margin-top: 0.9rem; padding: 0.6rem 0.9rem; border-radius: 14px; background: var(--danger-bg); border: 1px solid var(--danger); font-size: 0.875rem; line-height: 1.4; }
+  .fault-box strong { color: var(--danger); font-weight: 600; }
+
+  .dial { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 1rem 0 0.25rem; }
+  .step {
+    width: 3.5rem; height: 3.5rem; flex: none; border-radius: 50%; cursor: pointer;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: 300 1.75rem/1 var(--sans);
+  }
+  .target { font-weight: 300; font-size: 5rem; line-height: 1; letter-spacing: -0.04em; text-align: center; font-variant-numeric: tabular-nums; }
+  .target small { font-size: 1.5rem; letter-spacing: 0; margin-left: 0.2rem; color: var(--muted); }
+  .scale { display: flex; justify-content: space-between; align-items: flex-end; height: 1.25rem; margin: 0 0.25rem 1.25rem; }
+  .scale i { width: 2px; height: 0.5rem; background: var(--line-strong); border-radius: 1px; }
+  .scale i.on { height: 1.25rem; background: var(--accent); }
+
+  .group { margin-bottom: 1rem; }
+  .group-label { margin-bottom: 0.4rem; font-size: var(--label); color: var(--muted); }
+  .seg { display: flex; gap: 0.375rem; }
+  .seg button {
+    flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0.4rem 0.25rem; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: 400 0.875rem var(--sans); white-space: nowrap;
+  }
+  .seg button[aria-pressed="true"], .chips button[aria-pressed="true"] {
+    background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600;
+  }
+  .chips { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .chips button {
+    flex: 1 1 0; min-width: 5.5rem; min-height: 44px; padding: 0.4rem 1rem; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: 400 0.9rem var(--sans); white-space: nowrap;
+  }
+  .chips button[aria-pressed="true"]::before { content: "✓ "; }
+  .chips button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1rem; }
+  .action {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; min-height: 56px; padding: 0.6rem 1rem;
+    border-radius: 18px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; text-align: left; font-family: var(--sans);
+  }
+  .action .a-label { font-size: 0.95rem; font-weight: 500; }
+  .action .a-val { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .action .a-val.on { color: var(--accent); }
+
+  .empty { margin: 2rem 0; color: var(--muted); font-size: 1rem; line-height: 1.5; }
+  .skeleton { height: 36rem; border-radius: 28px; background: var(--panel); border: 1px solid var(--line); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+
+  /* ===== Sheet (dialog asli: fokus terkurung, Esc tutup) ===== */
+  dialog#sheet {
+    margin: auto auto 0; width: 100%; max-width: 560px; max-height: 88dvh; padding: 0; overflow: hidden;
+    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-bottom: 0; border-radius: 24px 24px 0 0;
+  }
+  dialog#sheet[open] { display: flex; flex-direction: column; animation: sheet-in 180ms ease-out; }
+  dialog#sheet::backdrop { background: var(--scrim); }
+  @keyframes sheet-in { from { transform: translateY(16px); opacity: 0; } }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .sheet-head h2 { font-weight: 400; font-size: 1.15rem; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; border: 1px solid var(--line-strong); background: transparent; color: var(--text); }
+  #sheet-body { padding: 1.25rem; overflow-y: auto; overscroll-behavior: contain; }
+  .sheet-sec { margin-bottom: 1.5rem; }
+  .sheet-sec h3 { margin-bottom: 0.6rem; font-size: 0.95rem; font-weight: 500; color: var(--muted); }
+  .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+  label { display: block; margin-bottom: 0.4rem; font-size: var(--label); color: var(--muted); }
   select {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 100%;
-    min-height: 44px;
-    padding: 0.5rem 2.25rem 0.5rem 1.1rem;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background-color: var(--panel-2);
-    background-image:
-      linear-gradient(45deg, transparent 50%, var(--text) 50%),
-      linear-gradient(135deg, var(--text) 50%, transparent 50%);
-    background-position: right 1.35rem center, right 1rem center;
-    background-size: 6px 6px;
-    background-repeat: no-repeat;
-    color: var(--text);
-    font: 400 0.95rem var(--sans);
-    cursor: pointer;
+    appearance: none; -webkit-appearance: none; width: 100%; min-height: 44px; padding: 0.5rem 2.25rem 0.5rem 1.1rem; border-radius: 999px;
+    border: 1px solid var(--line-strong); background-color: var(--panel-2); color: var(--text); font: 400 0.95rem var(--sans); cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%), linear-gradient(135deg, var(--text) 50%, transparent 50%);
+    background-position: right 1.35rem center, right 1rem center; background-size: 6px 6px; background-repeat: no-repeat;
   }
   select:disabled { opacity: 0.5; cursor: not-allowed; }
-  .switch-row {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin-top: 0.5rem;
+  .readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.9rem 1.25rem; }
+  .readings dt { font-size: var(--label); color: var(--muted); }
+  .readings dd { font-weight: 300; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .timer-now { font-size: 1.05rem; line-height: 1.5; margin-bottom: 1rem; }
+  .timer-now strong { color: var(--accent); font-weight: 600; }
+  .timer-row { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+  .timer-row button, .btn {
+    min-height: 44px; min-width: 44px; padding: 0 1rem; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line-strong); background: transparent; color: var(--text); font: 500 0.9rem var(--sans);
   }
-  .switch-row button {
-    flex: 1;
-    min-width: 96px;
-    min-height: 44px;
-    padding: 0.55rem 1rem;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-    font: 400 0.9rem var(--sans);
-    white-space: nowrap;
+  .btn.danger { color: var(--danger); border-color: var(--danger); }
+  .timer-row input {
+    width: 5rem; min-height: 44px; padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--line-strong);
+    background: var(--panel-2); color: var(--text); font: 400 0.9rem var(--sans);
   }
-  .switch-row button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-  .switch-row button[aria-pressed="true"]::before { content: "✓ "; }
-  .switch-row button:disabled { opacity: 0.45; cursor: not-allowed; }
-
-  /* ===== Timer (tanpa kotak dalam kotak: garis pemisah sahaja) ===== */
-  .timer-box {
-    padding: 1rem 0;
-    margin-bottom: 0.5rem;
-    border-top: 1px solid var(--line);
-    font-size: 0.95rem;
-    line-height: 1.45;
-  }
-  .timer-box label { margin-bottom: 0.6rem; }
-  .timer-set-row { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
-  .timer-set-row button {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0.4rem 0.9rem;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-    font: 400 0.9rem var(--sans);
-  }
-  .timer-set-row input {
-    min-height: 44px;
-    padding: 0.3rem 0.9rem;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: var(--panel-2);
-    font: 400 0.9rem var(--sans);
-    color: var(--text);
-  }
-  .timer-set-row input::placeholder { color: var(--muted); }
-  .timer-box strong { font-weight: 600; color: var(--accent); }
-  .timer-box > span { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-  .timer-box button[data-action="timer-cancel"] {
-    background: transparent; color: var(--danger); border: 1px solid var(--danger); border-radius: 999px;
-    min-height: 44px; padding: 0.4rem 1.1rem; cursor: pointer; font: 500 0.9rem var(--sans);
-  }
-
-  /* ===== Sensor: angka besar nipis, label kecil ===== */
-  .sensor-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 1rem 1.5rem;
-    margin: 0.5rem 0;
-    padding-top: 1rem;
-    border-top: 1px solid var(--line);
-    font-size: var(--label);
-    color: var(--muted);
-  }
-  .sensor-grid .stat b {
-    display: block;
-    margin-top: 0.15rem;
-    font-weight: 300;
-    font-size: 2rem;
-    line-height: 1.1;
-    letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-  }
-
-  /* ===== Panel lanjutan ===== */
-  details { margin-top: 0.5rem; border-top: 1px solid var(--line); padding-top: 0.25rem; }
-  details summary {
-    cursor: pointer;
-    list-style: none;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    min-height: 44px;
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: var(--text);
-  }
-  details summary::-webkit-details-marker { display: none; }
-  details summary::after { content: "+"; font: 300 1.5rem/1 var(--sans); color: var(--accent); }
-  details[open] summary::after { content: "−"; }
+  .timer-row input::placeholder { color: var(--muted); }
+  details.raw { border-top: 1px solid var(--line); padding-top: 0.25rem; }
+  details.raw summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 0.95rem; font-weight: 500; }
+  details.raw summary::-webkit-details-marker { display: none; }
+  details.raw summary::after { content: "+"; font: 300 1.5rem/1 var(--sans); color: var(--accent); }
+  details.raw[open] summary::after { content: "−"; }
   .raw-table { width: 100%; font-size: 0.8rem; border-collapse: collapse; margin-top: 0.5rem; }
-  .raw-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .raw-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .raw-table td:first-child { color: var(--muted); }
 
+  /* ===== Penggunaan: carta bar harian ===== */
+  .usage-panel:not([data-active]) { display: none; }
+  .usage-panel { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 28px; padding: 1.25rem; }
+  .usage-panel h2 { font-weight: 300; font-size: 1.5rem; letter-spacing: -0.025em; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 1rem 0 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+  .stats.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 0.75rem; }
+  .stats dt { font-size: var(--label); color: var(--muted); }
+  .stats dd { font-weight: 300; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.5rem; font-size: var(--label); color: var(--muted); }
+  .chart-scroll { overflow-x: auto; scrollbar-width: thin; padding-bottom: 0.25rem; }
+  .chart { display: flex; gap: 4px; min-width: max-content; width: 100%; }
+  .chart .col { flex: 1 0 18px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; padding: 0; border: 0; background: transparent; cursor: pointer; color: var(--muted); font: 400 0.75rem var(--sans); }
+  .chart .area {
+    height: 140px; display: flex; align-items: flex-end;
+    background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 100% 50%;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .chart .area i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--line-strong); min-height: 2px; }
+  .period { max-width: 360px; margin: 0 auto 1rem; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0.5rem; align-items: center; }
+  .icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .seg.range { max-width: 360px; margin: 0 auto 1rem; }
+  .chart .area i.future { background: transparent; border: 0; }
+  .chart.month { gap: 2px; }
+  .chart.month .col { flex-basis: 8px; overflow: visible; }
+  .chart.month .lbl { font-size: 0.6875rem; white-space: nowrap; min-height: 1.2em; }
+  .chart .area i.nodata { background: transparent; border: 1px dashed var(--line-strong); border-bottom: 0; height: 6px !important; }
+  .chart .col[aria-pressed="true"] .area i { background: var(--accent); }
+  .chart .col[aria-pressed="true"] .lbl { color: var(--text); font-weight: 600; }
+  .chart .lbl { padding-top: 0.35rem; font-variant-numeric: tabular-nums; }
+  .chart-detail { margin-top: 0.9rem; min-height: 2.6em; font-size: 0.95rem; line-height: 1.4; }
+  .chart-note { margin-top: 0.75rem; font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
+  .usage-panel details.raw { margin-top: 1rem; }
+  .table-wrap { overflow-x: auto; }
+  .usage-table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; margin-top: 0.5rem; }
+  .usage-table th { text-align: left; font-weight: 400; font-size: var(--label); color: var(--muted); padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--line-strong); }
+  .usage-table td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); }
+  .usage-table .num { text-align: right; }
+  .usage-table .dim { color: var(--muted); }
+  .msg { color: var(--muted); font-size: 1rem; line-height: 1.5; }
+  .msg.error { color: var(--danger); }
+
   /* ===== Interaksi ===== */
-  button:not(:disabled) {
-    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease;
-  }
+  button:not(:disabled) { transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease; }
   button:not(:disabled):active { transform: scale(0.97); }
-  .temp-controls button:hover:not(:disabled),
-  .timer-set-row button:hover:not(:disabled),
-  .switch-row button:not([aria-pressed="true"]):hover:not(:disabled),
-  .power-toggle[aria-pressed="false"]:hover:not(:disabled) { background: var(--panel-2); border-color: var(--text); }
-  .power-toggle[aria-pressed="true"]:hover:not(:disabled),
-  .switch-row button[aria-pressed="true"]:hover:not(:disabled) { filter: brightness(1.08); }
-  button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 3px;
-  }
+  .step:hover:not(:disabled), .power[aria-pressed="false"]:hover, .icon-btn:hover, .timer-row button:hover, .btn:hover, .action:hover,
+  .seg button[aria-pressed="false"]:hover, .chips button[aria-pressed="false"]:hover:not(:disabled) { background: var(--panel-2); border-color: var(--text); }
+  .tabs a:not([aria-current]):hover { color: var(--text); }
+  a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
     button:not(:disabled) { transition: none; }
     button:not(:disabled):active { transform: none; }
+    dialog#sheet[open] { animation: none; }
+    .skeleton { animation: none; }
   }
-  .empty { grid-column: 1 / -1; margin: 2rem 0; color: var(--muted); font-size: 1rem; line-height: 1.5; }
-  @media (max-width: 420px) {
+
+  /* ===== Skrin besar ===== */
+  @media (min-width: 700px) {
+    .tabs a { min-width: 8.5rem; }
+    dialog#sheet { margin: auto; border-bottom: 1px solid var(--line); border-radius: 24px; max-height: 80dvh; }
+    .panel { padding: 1.75rem; }
+  }
+  @media (min-width: 860px) {
+    .view { max-width: 1200px; }
+    #devices, #usage-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); align-items: start; }
+    .panel, .usage-panel { display: block !important; }
+    #usage-body { align-items: stretch; }
+    #devpick { display: none; }
+  }
+  @media (max-width: 380px) {
+    .target { font-size: 4rem; }
     .field-grid { grid-template-columns: 1fr; }
+    .appbar h1 { font-size: 1.5rem; }
+    .tabs a { padding: 0 0.75rem; }
   }
 </style>
 </head>
-<body>
-<header>
-  <h1>Aircond</h1>
-  <p>Monitor &amp; control aircond Hisense (ConnectLife) terus dari PC</p>
+<body data-view="control">
+<header class="appbar">
+  <div class="appbar-in">
+    <h1>Aircond</h1>
+    <nav class="tabs" aria-label="Views">
+      <a href="#control" aria-current="page">Control</a>
+      <a href="#usage">Usage</a>
+    </nav>
+  </div>
 </header>
-<div class="stage">
-  <div id="status-msg" role="status">Loading device…</div>
-  <main id="devices"></main>
-</div>
+<div id="status-msg" role="status">Loading devices…</div>
+<main>
+  <div class="picker" id="devpick" role="group" aria-label="Choose unit"></div>
+  <section id="view-control" class="view" aria-label="Control">
+    <div id="devices"><div class="skeleton" aria-hidden="true"></div></div>
+  </section>
+  <section id="view-usage" class="view" aria-label="Usage" hidden>
+    <div class="seg range" role="group" aria-label="Range">
+      <button type="button" data-action="set-range" data-range="month" aria-pressed="true">Month</button>
+      <button type="button" data-action="set-range" data-range="year" aria-pressed="false">Year</button>
+    </div>
+    <div class="period" id="period"></div>
+    <div id="usage-body"><p class="msg">Loading usage data…</p></div>
+  </section>
+</main>
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-head">
+    <h2 id="sheet-title"></h2>
+    <button type="button" class="icon-btn" data-action="sheet-close" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div id="sheet-body"></div>
+</dialog>
 
 <script>
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
 const OPTION_LABELS = {
-  mode: { fan_only: "Fan je", heat: "Panas", cool: "Sejuk", dry: "Dry", auto: "Auto" },
-  fan: { auto: "Auto", low: "Rendah", middle_low: "Sederhana rendah", medium: "Sederhana", middle_high: "Sederhana tinggi", high: "Tinggi" },
-  swing_angle: { swing: "Swing", auto: "Auto", bottom: "Bawah", low: "Rendah", mid_low: "Pertengahan rendah", mid_high: "Pertengahan tinggi", high: "Tinggi", top: "Atas" },
-  sleep: { off: "Off", general: "Umum", for_old: "Warga emas", for_young: "Dewasa", for_kid: "Kanak-kanak" },
+  mode: { fan_only: "Fan", heat: "Heat", cool: "Cool", dry: "Dry", auto: "Auto" },
+  fan: { auto: "Auto", low: "Low", middle_low: "Medium-low", medium: "Medium", middle_high: "Medium-high", high: "High" },
+  swing_angle: { swing: "Swing", auto: "Auto", bottom: "Bottom", low: "Low", mid_low: "Mid-low", mid_high: "Mid-high", high: "High", top: "Top" },
+  sleep: { off: "Off", general: "General", for_old: "Elderly", for_young: "Adult", for_kid: "Child" },
   temp_unit: { celsius: "°C", fahrenheit: "°F" },
 };
+// Kelajuan kipas disusun menaik (low < ... < high), jadi nombor pendek 1-5 jujur dan muat dalam satu baris.
+const FAN_SHORT = { auto: "Auto", low: "1", middle_low: "2", medium: "3", middle_high: "4", high: "5" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const SIMPLE_TOGGLE_FIELDS = ["eco", "super", "fresh_air", "purify", "fan_mute", "heat_8c", "display_light", "ai_mode"];
+
+const ICON_POWER = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>`;
 
 let options = { mode: [], fan: [], swing_angle: [], sleep: [], temp_unit: [], temp_compensate: [] };
+let devicesCache = [];
+let loaded = false;
+let usageData = null;
+let usageError = null;
+let view = "control";       // dari hash: #control | #usage  (+ /<indeks unit>)
+let selDev = 0;
+const selDays = {};          // "puid|julat" -> kunci bar dipilih
+let usageRange = "month";
+let usageMeta = null;       // { today, recording_since } dari respons terakhir
+let usageTableOpen = false;
+let sheetState = null;      // { type: "timer" | "adv", index }
+let chartScroll = null;       // kedudukan skrol carta, HANYA jika pengguna sendiri skrol
+
+const pendingTemp = {};     // indeks -> suhu sasaran belum dihantar (nyahlantun)
+const tempTimers = {};
 
 async function fetchJSON(url, opts) {
   const res = await fetch(url, opts);
@@ -397,29 +361,44 @@ async function fetchJSON(url, opts) {
   return res.json();
 }
 
+function setStatus(text, isError) {
+  const el = $("#status-msg");
+  if (el.textContent !== text) el.textContent = text;   // elak screen reader umum semula tiap 10s
+  el.classList.toggle("error", !!isError);
+}
+
+/* ---------- Format ---------- */
+function fmtDur(sec) {
+  const m = Math.round(sec / 60);
+  const h = Math.floor(m / 60);
+  return h > 0 ? `${h}h ${m % 60}m` : `${m}m`;
+}
+function fmtDate(iso) {
+  // Tarikh datang dari server (zon masa tempatan PC); jangan kira dari Date klien.
+  const [, mo, d] = iso.split("-");
+  return `${MONTHS[Number(mo) - 1]} ${Number(d)}`;
+}
+function formatRemaining(fireAtIso) {
+  const ms = new Date(fireAtIso).getTime() - Date.now();
+  if (ms <= 0) return "any moment";
+  const totalMin = Math.round(ms / 60000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return h > 0 ? `in ${h}h ${m}m` : `in ${m}m`;
+}
+
+/* ---------- Komponen kecil ---------- */
 function selectField(deviceIndex, fieldName, currentValue, customOptions, fieldLabel, supported) {
   const id = `${fieldName}-${deviceIndex}`;
   if (supported === false) {
-    return `
-      <div>
-        <label for="${id}">${fieldLabel}</label>
-        <select id="${id}" disabled title="Ciri ini tiada pada model unit ini">
-          <option>Tidak disokong</option>
-        </select>
-      </div>
-    `;
+    return `<div><label for="${id}">${fieldLabel}</label><select id="${id}" disabled title="Not available on this unit model"><option>Not supported</option></select></div>`;
   }
   const opts = customOptions || options[fieldName] || [];
   const labels = OPTION_LABELS[fieldName] || {};
   const optionsHtml = opts.map(
     (v) => `<option value="${v}" ${String(v) === String(currentValue) ? "selected" : ""}>${labels[v] || v}</option>`
   ).join("");
-  return `
-    <div>
-      <label for="${id}">${fieldLabel}</label>
-      <select id="${id}" data-field="${fieldName}" data-device="${deviceIndex}">${optionsHtml}</select>
-    </div>
-  `;
+  return `<div><label for="${id}">${fieldLabel}</label><select id="${id}" data-field="${fieldName}" data-device="${deviceIndex}">${optionsHtml}</select></div>`;
 }
 
 function toggleBtn(label, action, index, pressed, available, reason, fullName) {
@@ -429,172 +408,414 @@ function toggleBtn(label, action, index, pressed, available, reason, fullName) {
   return `<button type="button" data-action="${action}" data-device="${index}" aria-pressed="${pressed}" ${disabled ? "disabled" : ""}${title}>${label}</button>`;
 }
 
-function formatRemaining(fireAtIso) {
-  const ms = new Date(fireAtIso).getTime() - Date.now();
-  if (ms <= 0) return "sebentar lagi";
-  const totalMin = Math.round(ms / 60000);
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  return h > 0 ? `${h}j ${m}m lagi` : `${m}m lagi`;
-}
-
-function renderTimer(device, index) {
-  if (device.timer) {
-    const actionLabel = device.timer.action === "on" ? "ON" : "OFF";
-    // Jam (HH:MM) dikira server-side (fire_at_local) — JANGAN kira dari
-    // Date client-side di sini. Browser privasi (LibreWolf, Firefox
-    // resistFingerprinting, Tor Browser dll) sengaja spoof timezone JS ke
-    // UTC untuk elak fingerprinting, jadi getHours()/Intl kat client tak
-    // boleh dipercayai untuk paparan jam mutlak (confirm bug ni sendiri).
-    const at = device.timer.fire_at_local;
-    return `
-      <div class="timer-box">
-        <span>⏱ Akan <strong>${actionLabel}</strong> pukul ${at} (${formatRemaining(device.timer.fire_at)})</span>
-        <button type="button" data-action="timer-cancel" data-device="${index}">Batal</button>
-      </div>
-    `;
-  }
-  return `
-    <div class="timer-box">
-      <label for="timer-mins-${index}">Timer: OFF lepas</label>
-      <div class="timer-set-row">
-        <button type="button" data-action="timer-quick" data-minutes="30" data-device="${index}">30m</button>
-        <button type="button" data-action="timer-quick" data-minutes="60" data-device="${index}">1j</button>
-        <button type="button" data-action="timer-quick" data-minutes="120" data-device="${index}">2j</button>
-        <button type="button" data-action="timer-quick" data-minutes="240" data-device="${index}">4j</button>
-        <input type="number" id="timer-mins-${index}" min="1" max="1440" placeholder="minit" style="width:4.5rem">
-        <button type="button" data-action="timer-custom" data-device="${index}">Set</button>
-      </div>
-    </div>
-  `;
+function segButtons(action, index, values, current, labelFor, fullLabelFor) {
+  return values.map((v) => `<button type="button" data-action="${action}" data-device="${index}" data-value="${v}" aria-pressed="${String(v) === String(current)}" aria-label="${esc(fullLabelFor(v))}">${esc(labelFor(v))}</button>`).join("");
 }
 
 function renderScale(target) {
-  // Skala tick 16–32°C (julat butang +/−); tick kuning = suhu sasaran semasa.
+  // Skala tick 16-32°C (julat butang +/-); tick kuning = suhu sasaran semasa.
   let ticks = "";
   for (let t = 16; t <= 32; t++) ticks += `<i${t === target ? ' class="on"' : ""}></i>`;
   return `<div class="scale" aria-hidden="true">${ticks}</div>`;
 }
 
-function renderDevice(device, index) {
-  const onlineBadge = device.online
-    ? `<span class="badge ok">Online</span>`
-    : `<span class="badge warn">Offline</span>`;
-
-  const faultBox = device.faults.length
-    ? `<div class="fault-box"><strong>⚠ Fault dikesan:</strong> ${device.faults.join(", ")}</div>`
-    : "";
-
-  const sensors = [];
-  if (device.humidity !== null && device.humidity !== undefined) sensors.push(["Kelembapan", `${device.humidity}%`]);
-  if (device.voltage) sensors.push(["Voltan", `${device.voltage}V`]);
-  if (device.current_ma) sensors.push(["Arus", `${device.current_ma}mA`]);
-  if (device.power_output_w) sensors.push(["Kuasa output", `${device.power_output_w}W`]);
-  const sensorHtml = sensors.length
-    ? `<div class="sensor-grid">${sensors.map(([k, v]) => `<div class="stat">${k}<b>${v}</b></div>`).join("")}</div>`
-    : "";
-
-  const rawRows = Object.entries(device.raw_status)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`)
-    .join("");
-
-  return `
-    <article class="card" data-puid="${device.puid}">
-      <div class="card-head">
-        <h2>${device.name}</h2>
-        ${onlineBadge}
-      </div>
-      ${faultBox}
-      <div class="temps">
-        <span class="current">Suhu bilik: ${device.current_temp ?? "—"}°C</span>
-        <span class="target">${device.target_temp ?? "—"}<small>°C</small></span>
-      </div>
-      ${renderScale(device.target_temp)}
-      <div class="temp-controls">
-        <button type="button" data-action="temp-down" data-device="${index}" aria-label="Kurangkan suhu">−</button>
-        <span>Target suhu</span>
-        <button type="button" data-action="temp-up" data-device="${index}" aria-label="Naikkan suhu">+</button>
-      </div>
-      <button type="button" class="power-toggle" data-action="power" data-device="${index}"
-        aria-pressed="${device.power}">
-        ${device.power ? "ON (tekan untuk OFF)" : "OFF (tekan untuk ON)"}
-      </button>
-      ${renderTimer(device, index)}
-      <div class="field-grid">
-        ${selectField(index, "mode", device.mode, device.mode_options, "Mode")}
-        ${selectField(index, "fan", device.fan, null, "Fan Speed")}
-        ${selectField(index, "swing_angle", device.swing_angle, null, "Swing", device.supported.swing_angle)}
-        ${selectField(index, "sleep", device.sleep, null, "Sleep", device.supported.sleep)}
-      </div>
-      <div class="switch-row">
-        ${toggleBtn("Eco", "eco", index, device.eco, device.eco_available, device.supported.eco ? "Hanya aktif ikut mode semasa" : "Ciri ini tiada pada model unit ini")}
-        ${toggleBtn("Turbo", "super", index, device.super, device.super_available, device.supported.super ? "Hanya aktif pada mode Panas/Sejuk" : "Ciri ini tiada pada model unit ini")}
-      </div>
-      ${sensorHtml}
-      <details data-panel="advanced" data-device="${index}" ${openPanels.has(`advanced-${index}`) ? "open" : ""}>
-        <summary>Tetapan Lanjutan</summary>
-        <div class="switch-row">
-          ${toggleBtn("Fresh Air", "fresh_air", index, device.fresh_air, device.supported.fresh_air, "Ciri ini tiada pada model unit ini")}
-          ${toggleBtn("Purify", "purify", index, device.purify, device.supported.purify, "Ciri ini tiada pada model unit ini")}
-          ${toggleBtn("Senyap", "fan_mute", index, device.fan_mute, device.fan_mute_available, device.supported.fan_mute ? "Hanya aktif pada mode Fan/Panas/Sejuk" : "Ciri ini tiada pada model unit ini", "Mod kipas senyap (Mute)")}
-          ${toggleBtn("Lampu", "display_light", index, device.display_light, device.supported.display_light, "Ciri ini tiada pada model unit ini", "Lampu paparan unit")}
-          ${toggleBtn("Mod AI", "ai_mode", index, device.ai_mode, device.supported.ai_mode, "Ciri ini tiada pada model unit ini")}
-          ${toggleBtn("8°C Protect", "heat_8c", index, device.heat_8c, device.heat_8c_available, device.supported.heat_8c ? "Hanya aktif pada mode Panas" : "Ciri ini tiada pada model unit ini", "Proteksi 8°C (elak unit outdoor terlalu sejuk)")}
-        </div>
-        <div class="field-grid" style="margin-top:0.75rem">
-          ${selectField(index, "temp_unit", device.temp_unit, null, "Unit Suhu", device.supported.temp_unit)}
-          ${selectField(index, "temp_compensate", device.temp_compensate, null, "Kalibrasi Suhu (°C offset)", device.supported.temp_compensate)}
-        </div>
-      </details>
-      <details data-panel="raw" data-device="${index}" ${openPanels.has(`raw-${index}`) ? "open" : ""}>
-        <summary>Lihat semua data mentah (${Object.keys(device.raw_status).length} property)</summary>
-        <table class="raw-table">${rawRows}</table>
-      </details>
-    </article>
-  `;
+function timerSummary(device) {
+  if (!device.timer) return `<span class="a-val">None</span>`;
+  const label = device.timer.action === "on" ? "ON" : "OFF";
+  return `<span class="a-val on">${label} at ${esc(device.timer.fire_at_local)}</span>`;
 }
 
-// Ingat details panel mana yang terbuka (key = "advanced-0", "raw-1", dsb),
-// sebab kad device di-regenerate sepenuhnya setiap auto-refresh/update.
-const openPanels = new Set();
-document.addEventListener("toggle", (e) => {
-  const el = e.target;
-  if (!(el instanceof HTMLDetailsElement) || !el.dataset.panel) return;
-  const key = `${el.dataset.panel}-${el.dataset.device}`;
-  if (el.open) openPanels.add(key);
-  else openPanels.delete(key);
-}, true);
-
-let devicesCache = [];
+/* ---------- Panel kawalan (satu unit) ---------- */
+function renderPanel(device, index) {
+  const online = device.online
+    ? `<span class="badge ok">Online</span>`
+    : `<span class="badge warn">Offline</span>`;
+  const faultBox = device.faults.length
+    ? `<div class="fault-box"><strong>Fault detected:</strong> ${device.faults.map(esc).join(", ")}</div>`
+    : "";
+  const humidity = device.humidity !== null && device.humidity !== undefined ? `<span>Humidity ${device.humidity}%</span>` : "";
+  const modeOpts = device.mode_options || [];
+  const fanOpts = options.fan || [];
+  return `
+    <article class="panel" data-puid="${esc(device.puid)}" ${index === selDev ? "data-active" : ""}>
+      <div class="panel-head">
+        <div>
+          <div class="ident-row"><h2>${esc(device.name)}</h2>${online}</div>
+          <p class="sub"><span class="state ${device.power ? "on" : ""}">${device.power ? "ON" : "OFF"}</span><span>Room ${device.current_temp ?? "—"}°C</span>${humidity}</p>
+        </div>
+        <button type="button" class="power" data-action="power" data-device="${index}" aria-pressed="${device.power}" aria-label="Power ${esc(device.name)}, currently ${device.power ? "ON" : "OFF"}">${ICON_POWER}</button>
+      </div>
+      ${faultBox}
+      <div class="dial">
+        <button type="button" class="step" data-action="temp-down" data-device="${index}" aria-label="Lower temperature">−</button>
+        <div class="target" role="status" aria-label="Target temperature ${device.target_temp ?? "unknown"} degrees">${device.target_temp ?? "—"}<small>°C</small></div>
+        <button type="button" class="step" data-action="temp-up" data-device="${index}" aria-label="Raise temperature">+</button>
+      </div>
+      ${renderScale(device.target_temp)}
+      <div class="group">
+        <p class="group-label">Mode</p>
+        <div class="seg" role="group" aria-label="Mode">${segButtons("set-mode", index, modeOpts, device.mode, (v) => OPTION_LABELS.mode[v] || v, (v) => OPTION_LABELS.mode[v] || v)}</div>
+      </div>
+      <div class="group">
+        <p class="group-label">Fan speed</p>
+        <div class="seg" role="group" aria-label="Fan speed">${segButtons("set-fan", index, fanOpts, device.fan, (v) => FAN_SHORT[v] || v, (v) => OPTION_LABELS.fan[v] || v)}</div>
+      </div>
+      <div class="chips">
+        ${toggleBtn("Eco", "eco", index, device.eco, device.eco_available, device.supported.eco ? "Only active in some modes" : "Not available on this unit model")}
+        ${toggleBtn("Quiet", "fan_mute", index, device.fan_mute, device.fan_mute_available, device.supported.fan_mute ? "Only available in Fan/Heat/Cool mode" : "Not available on this unit model", "Quiet fan mode (Mute)")}
+        ${toggleBtn("Turbo", "super", index, device.super, device.super_available, device.supported.super ? "Only available in Heat/Cool mode" : "Not available on this unit model")}
+      </div>
+      <div class="actions">
+        <button type="button" class="action" data-action="open-sheet" data-sheet="timer" data-device="${index}"><span class="a-label">Timer</span>${timerSummary(device)}</button>
+        <button type="button" class="action" data-action="open-sheet" data-sheet="adv" data-device="${index}"><span class="a-label">More</span><span class="a-val">Swing, sleep and more</span></button>
+      </div>
+    </article>`;
+}
 
 function devicesHtml() {
   if (!devicesCache.length) {
-    return `<p class="empty">Tiada device dijumpai dalam akaun ConnectLife ini. Semak akaun dalam .env atau cuba refresh.</p>`;
+    return `<p class="empty">No devices found in this ConnectLife account. Check the account in .env or try refreshing.</p>`;
   }
-  return devicesCache.map(renderDevice).join("");
+  return devicesCache.map(renderPanel).join("");
 }
 
+function renderPicker() {
+  const el = $("#devpick");
+  if (devicesCache.length < 2) { el.innerHTML = ""; return; }
+  el.innerHTML = devicesCache.map((d, i) =>
+    `<button type="button" data-action="pick-dev" data-device="${i}" aria-pressed="${i === selDev}">${esc(d.name)}${d.online ? "" : '<span class="off">offline</span>'}</button>`
+  ).join("");
+}
+
+/* ---------- Sheet: timer & tetapan lanjutan ---------- */
+function renderTimerSheet(device, index) {
+  if (device.timer) {
+    const actionLabel = device.timer.action === "on" ? "ON" : "OFF";
+    // Jam (HH:MM) dikira server-side (fire_at_local): JANGAN kira dari Date client-side di sini.
+    // Browser privasi (LibreWolf, Firefox resistFingerprinting, Tor dll) spoof timezone JS ke UTC,
+    // jadi getHours()/Intl di client tak boleh dipercayai untuk jam mutlak (bug ini pernah berlaku).
+    return `
+      <p class="timer-now">Will turn <strong>${actionLabel}</strong> at ${esc(device.timer.fire_at_local)} (${formatRemaining(device.timer.fire_at)}).</p>
+      <button type="button" class="btn danger" data-action="timer-cancel" data-device="${index}">Cancel timer</button>`;
+  }
+  return `
+    <div class="sheet-sec">
+      <label for="timer-mins-${index}">Turn OFF after</label>
+      <div class="timer-row">
+        <button type="button" data-action="timer-quick" data-minutes="30" data-device="${index}">30m</button>
+        <button type="button" data-action="timer-quick" data-minutes="60" data-device="${index}">1h</button>
+        <button type="button" data-action="timer-quick" data-minutes="120" data-device="${index}">2h</button>
+        <button type="button" data-action="timer-quick" data-minutes="240" data-device="${index}">4h</button>
+      </div>
+    </div>
+    <div class="sheet-sec">
+      <label for="timer-mins-${index}">Or set your own (minutes)</label>
+      <div class="timer-row">
+        <input type="number" id="timer-mins-${index}" min="1" max="1440" inputmode="numeric" placeholder="min">
+        <button type="button" data-action="timer-custom" data-device="${index}">Set timer</button>
+      </div>
+    </div>`;
+}
+
+function renderAdvSheet(device, index) {
+  const readings = [];
+  if (device.humidity !== null && device.humidity !== undefined) readings.push(["Humidity", `${device.humidity}%`]);
+  if (device.voltage) readings.push(["Voltage", `${device.voltage}V`]);
+  if (device.current_ma) readings.push(["Current", `${device.current_ma}mA`]);
+  if (device.power_output_w) readings.push(["Power output", `${device.power_output_w}W`]);
+  const readingsHtml = readings.length
+    ? `<div class="sheet-sec"><h3>Readings</h3><dl class="readings">${readings.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`
+    : "";
+  const rawRows = Object.entries(device.raw_status)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`)
+    .join("");
+  return `
+    <div class="sheet-sec"><h3>Options</h3>
+      <div class="field-grid">
+        ${selectField(index, "swing_angle", device.swing_angle, null, "Swing", device.supported.swing_angle)}
+        ${selectField(index, "sleep", device.sleep, null, "Sleep", device.supported.sleep)}
+        ${selectField(index, "temp_unit", device.temp_unit, null, "Temperature unit", device.supported.temp_unit)}
+        ${selectField(index, "temp_compensate", device.temp_compensate, null, "Temperature offset (°C)", device.supported.temp_compensate)}
+      </div>
+    </div>
+    <div class="sheet-sec"><h3>Features</h3>
+      <div class="chips">
+        ${toggleBtn("Fresh Air", "fresh_air", index, device.fresh_air, device.supported.fresh_air, "Not available on this unit model")}
+        ${toggleBtn("Purify", "purify", index, device.purify, device.supported.purify, "Not available on this unit model")}
+        ${toggleBtn("Display", "display_light", index, device.display_light, device.supported.display_light, "Not available on this unit model", "Unit display light")}
+        ${toggleBtn("AI mode", "ai_mode", index, device.ai_mode, device.supported.ai_mode, "Not available on this unit model")}
+        ${toggleBtn("8°C Protect", "heat_8c", index, device.heat_8c, device.heat_8c_available, device.supported.heat_8c ? "Only available in Heat mode" : "Not available on this unit model", "8°C protection (keeps the outdoor unit from getting too cold)")}
+      </div>
+    </div>
+    ${readingsHtml}
+    <details class="raw" data-panel="raw" ${rawOpen ? "open" : ""}>
+      <summary>Raw data (${Object.keys(device.raw_status).length} properties)</summary>
+      <table class="raw-table">${rawRows}</table>
+    </details>`;
+}
+let rawOpen = false;
+
+function renderSheet() {
+  if (!sheetState) return;
+  const device = devicesCache[sheetState.index];
+  if (!device) { closeSheet(); return; }
+  $("#sheet-title").textContent = `${device.name}: ${sheetState.type === "timer" ? "Timer" : "More settings"}`;
+  $("#sheet-body").innerHTML = sheetState.type === "timer"
+    ? renderTimerSheet(device, sheetState.index)
+    : renderAdvSheet(device, sheetState.index);
+}
+
+const sheetEl = $("#sheet");
+function openSheet(type, index) {
+  sheetState = { type, index };
+  renderSheet();
+  if (!sheetEl.open) sheetEl.showModal();
+}
+function closeSheet() { if (sheetEl.open) sheetEl.close(); }
+sheetEl.addEventListener("close", () => {
+  const s = sheetState;
+  sheetState = null;
+  if (s) {
+    const opener = document.querySelector(`[data-action="open-sheet"][data-sheet="${s.type}"][data-device="${s.index}"]`);
+    if (opener) opener.focus({ preventScroll: true });
+  }
+});
+
+/* ---------- Penggunaan: carta harian ---------- */
+function renderUsage() {
+  const el = $("#usage-body");
+  if (usageError && !usageData) { el.innerHTML = `<p class="msg error">Could not load usage data: ${esc(usageError)}</p>`; return; }
+  if (!usageData) return;
+  if (!devicesCache.length) return;
+  el.innerHTML = devicesCache.map((cur, i) => {
+    const dev = usageData.devices.find((d) => d.puid === cur.puid);
+    const active = i === selDev ? "data-active" : "";
+    return usagePanel(dev || { puid: cur.puid, name: cur.name, days: [] }, active);   // tempoh tanpa rekod = carta kosong, bukan mesej
+  }).join("");
+  el.querySelectorAll(".chart-scroll").forEach((sc) => {
+    sc.scrollLeft = chartScroll ?? sc.scrollWidth;   // asal: tunjuk hari terkini (kanan)
+    sc.addEventListener("scroll", () => { chartScroll = sc.scrollLeft >= sc.scrollWidth - sc.clientWidth - 2 ? null : sc.scrollLeft; }, { passive: true });
+  });
+}
+
+const MAX_FLOOR = { month: 4 * 3600, year: 40 * 3600 };   // paksi minimum supaya bar kecil tak nampak penuh
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+let usageMonth = null;   // "YYYY-MM" dipilih; null = bulan semasa (ikut server)
+let usageYear = null;    // "YYYY" dipilih; null = tahun semasa
+
+function curMonth() { return usageMeta ? usageMeta.today.slice(0, 7) : null; }
+function curYear() { return usageMeta ? usageMeta.today.slice(0, 4) : null; }
+function pickedMonth() { return usageMonth || curMonth(); }
+function pickedYear() { return usageYear || curYear(); }
+function monthLabel(ym) { return `${MONTHS_LONG[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`; }
+
+function periodList() {
+  // Semua tempoh dari bulan/tahun rekod pertama hingga semasa (tiada pilihan kosong sebelum logger wujud).
+  if (!usageMeta) return [];
+  const startYm = (usageMeta.recording_since || usageMeta.today).slice(0, 7);
+  const endYm = usageMeta.today.slice(0, 7);
+  const out = [];
+  let [y, m] = startYm.split("-").map(Number);
+  const [ey, em] = endYm.split("-").map(Number);
+  while (y < ey || (y === ey && m <= em)) {
+    out.push(`${y}-${String(m).padStart(2, "0")}`);
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  return usageRange === "month" ? out : [...new Set(out.map((x) => x.slice(0, 4)))];
+}
+
+function renderPeriod() {
+  const el = $("#period");
+  const list = periodList();
+  const cur = usageRange === "month" ? pickedMonth() : pickedYear();
+  if (!cur) { el.innerHTML = ""; return; }
+  const i = list.indexOf(cur);
+  const label = (v) => (usageRange === "month" ? monthLabel(v) : v);
+  el.innerHTML = `
+    <button type="button" class="icon-btn" data-action="period-step" data-step="-1" aria-label="Previous ${usageRange}" ${i <= 0 ? "disabled" : ""}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <select id="period-select" aria-label="Choose ${usageRange}">${list.map((v) => `<option value="${v}" ${v === cur ? "selected" : ""}>${label(v)}</option>`).join("")}</select>
+    <button type="button" class="icon-btn" data-action="period-step" data-step="1" aria-label="Next ${usageRange}" ${i < 0 || i >= list.length - 1 ? "disabled" : ""}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
+}
+
+function bucketsFor(dev) {
+  // Server beri senarai hari (tarikh tempatan PC). Kumpul ikut julat; JANGAN guna Date klien untuk "hari ini".
+  const days = dev.days;
+  const today = usageData.today;
+  const mk = (key, label, list) => {
+    const rec = list.reduce((a, d) => a + d.recorded_s, 0);
+    const modes = {};
+    for (const d of list) if (d.top_mode) modes[d.top_mode] = (modes[d.top_mode] || 0) + d.on_s;
+    const ests = list.filter((d) => d.est_kwh !== null);
+    return {
+      key, label, recorded_s: rec,
+      on_s: list.reduce((a, d) => a + d.on_s, 0),
+      used: list.filter((d) => d.on_s >= 60).length,
+      span: list.length,
+      est_kwh: ests.length ? ests.reduce((a, d) => a + d.est_kwh, 0) : null,
+      top_mode: Object.keys(modes).sort((a, b) => modes[b] - modes[a])[0] || null,
+    };
+  };
+  if (usageRange === "month") {
+    const ym = pickedMonth();
+    const [y, m] = ym.split("-").map(Number);
+    const total = new Date(Date.UTC(y, m, 0)).getUTCDate();   // bilangan hari dalam bulan (UTC, tiada kesan zon masa)
+    const byDate = Object.fromEntries(days.map((d) => [d.date, d]));
+    const out = [];
+    for (let n = 1; n <= total; n++) {
+      const key = `${ym}-${String(n).padStart(2, "0")}`;
+      const b = mk(key, n === 1 || n % 5 === 0 ? String(n) : "", byDate[key] ? [byDate[key]] : []);
+      b.future = key > today;
+      out.push(b);
+    }
+    return out;
+  }
+  const yr = pickedYear();
+  const out = [];
+  for (let m = 1; m <= 12; m++) {
+    const key = `${yr}-${String(m).padStart(2, "0")}`;
+    const b = mk(key, MONTHS[m - 1], days.filter((d) => d.date.startsWith(key)));
+    b.future = key > today.slice(0, 7);
+    out.push(b);
+  }
+  return out;
+}
+
+function bucketName(b) {
+  if (usageRange === "month") return fmtDate(b.key);
+  return `${MONTHS[Number(b.key.slice(5)) - 1]} ${b.key.slice(0, 4)}`;
+}
+
+function usagePanel(dev, active) {
+  const buckets = bucketsFor(dev);
+  const selKey = selDays[`${dev.puid}|${usageRange}|${usageRange === "month" ? pickedMonth() : pickedYear()}`];
+  const todayKey = usageRange === "year" ? usageData.today.slice(0, 7) : usageData.today;
+  const lastWithData = [...buckets].reverse().find((b) => b.recorded_s > 0);
+  const sel = buckets.find((b) => b.key === selKey) || buckets.find((b) => b.key === todayKey) || lastWithData || buckets[0];
+  const unit = usageRange === "year" ? "month" : "day";
+  const max = Math.max(MAX_FLOOR[usageRange], ...buckets.map((b) => b.on_s));
+  const hasEst = buckets.some((b) => b.est_kwh !== null);
+  const total = buckets.reduce((a, b) => a + b.on_s, 0);
+  const used = buckets.reduce((a, b) => a + b.used, 0);
+  const avg = used ? total / used : 0;
+
+  const cols = buckets.map((b) => {
+    const empty = b.recorded_s === 0;
+    const pct = empty ? 0 : Math.max(1, (b.on_s / max) * 100);
+    const cls = b.future ? ' class="future"' : empty ? ' class="nodata"' : "";
+    const aria = b.future ? `${bucketName(b)}: not yet` : empty ? `${bucketName(b)}: no data` : `${bucketName(b)}: on for ${fmtDur(b.on_s)}`;
+    return `<button type="button" class="col" data-action="pick-day" data-puid="${dev.puid}" data-date="${b.key}" aria-pressed="${b.key === sel.key}" aria-label="${aria}">
+      <span class="area"><i${cls} style="height:${pct.toFixed(1)}%"></i></span><span class="lbl">${b.label}</span></button>`;
+  }).join("");
+
+  let detail;
+  if (sel.future) {
+    detail = `<b>${bucketName(sel)}</b>: not yet.`;
+  } else if (sel.recorded_s === 0) {
+    detail = `<b>${bucketName(sel)}</b>: no data recorded (before the logger started, or the PC was off).`;
+  } else {
+    const mode = sel.top_mode ? (OPTION_LABELS.mode[sel.top_mode] || sel.top_mode) : null;
+    const over = unit === "month" ? ` over ${sel.used} ${sel.used === 1 ? "day" : "days"}` : "";
+    detail = `<b>${bucketName(sel)}</b>: on for <b>${fmtDur(sel.on_s)}</b>${over}${mode ? `, mostly ${esc(mode)}` : ""}, recorded ${fmtDur(sel.recorded_s)}${sel.est_kwh !== null ? `, about ${sel.est_kwh.toFixed(2)} kWh` : ""}.`;
+  }
+
+  const per = usageRange === "month" ? monthLabel(pickedMonth()) : pickedYear();
+  const stats = [[`Total, ${per}`, fmtDur(total)], ["Days used", String(used)], ["Avg per used day", fmtDur(avg)]];
+  {
+    // Selalu 4 sel supaya kedua-dua unit sejajar; unit tanpa data arus tunjuk n/a (bukan 0).
+    const kwh = buckets.reduce((a, b) => a + (b.est_kwh || 0), 0);
+    stats.push([`Energy (est.)`, hasEst ? `${kwh.toFixed(2)}<small> kWh</small>` : "n/a"]);
+  }
+
+  const rows = [...buckets].filter((b) => !b.future).reverse().map((b) => `<tr>
+      <td>${b.key === todayKey ? (usageRange === "year" ? "This month" : "Today") : bucketName(b)}</td>
+      <td class="num">${b.recorded_s === 0 ? "—" : fmtDur(b.on_s)}</td>
+      <td class="dim">${b.on_s ? esc(OPTION_LABELS.mode[b.top_mode] || b.top_mode || "—") : "—"}</td>
+      <td class="num dim">${b.recorded_s === 0 ? "no data" : fmtDur(b.recorded_s)}</td>
+      ${hasEst ? `<td class="num dim">${b.est_kwh === null ? "—" : b.est_kwh.toFixed(2)}</td>` : ""}</tr>`).join("");
+
+  const heading = usageRange === "month" ? `Hours on per day, ${monthLabel(pickedMonth())}` : `Hours on per month, ${pickedYear()}`;
+  return `
+    <div class="usage-panel" ${active}>
+      <h2>${esc(dev.name)}</h2>
+      <dl class="stats four">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      <div class="chart-head"><span>${heading}</span><span>Max ${fmtDur(max)}</span></div>
+      <div class="chart-scroll"><div class="chart ${usageRange}" role="group" aria-label="${heading}">${cols}</div></div>
+      <p class="chart-detail" aria-live="polite">${detail}</p>
+      <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}.${hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p>
+      <details class="raw" data-panel="usage-table" ${usageTableOpen ? "open" : ""}>
+        <summary>Full table</summary>
+        <div class="table-wrap"><table class="usage-table">
+          <thead><tr><th scope="col">${usageRange === "year" ? "Month" : "Date"}</th><th scope="col" class="num">Hours on</th><th scope="col">Main mode</th><th scope="col" class="num">Recorded</th>${hasEst ? '<th scope="col" class="num">kWh (estimate)</th>' : ""}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>
+      </details>
+    </div>`;
+}
+
+/* ---------- Render keseluruhan (kekalkan fokus) ---------- */
+function focusKey() {
+  const a = document.activeElement;
+  if (!a || a === document.body || a.tagName === "SUMMARY") return null;
+  if (!a.closest("#devices, #sheet-body, #usage-body, #devpick")) return null;
+  if (a.id) return `#${CSS.escape(a.id)}`;
+  let sel = a.tagName.toLowerCase();
+  for (const k of ["action", "device", "value", "minutes", "date", "sheet", "field"]) {
+    if (a.dataset[k] !== undefined) sel += `[data-${k}="${CSS.escape(a.dataset[k])}"]`;
+  }
+  return sel;
+}
+
+function renderAll() {
+  const key = focusKey();
+  document.body.dataset.view = view;
+  document.querySelectorAll(".tabs a").forEach((a) => {
+    if (a.getAttribute("href") === `#${view}`) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  $("#view-control").hidden = view !== "control";
+  $("#view-usage").hidden = view !== "usage";
+  if (loaded) {
+    renderPicker();
+    $("#devices").innerHTML = devicesHtml();
+    renderUsage();
+    renderSheet();
+  }
+  if (key) {
+    const el = document.querySelector(key);
+    if (el) el.focus({ preventScroll: true });
+  }
+}
+
+/* ---------- Hash: tab & unit dalam URL ---------- */
+function readHash() {
+  const m = location.hash.match(/^#(control|usage)(?:\/(\d+))?$/);
+  view = m ? m[1] : "control";
+  if (m && m[2] !== undefined) selDev = Number(m[2]);
+  if (devicesCache.length && selDev >= devicesCache.length) selDev = 0;
+}
+window.addEventListener("hashchange", () => { readHash(); renderAll(); });
+
+/* ---------- Data ---------- */
 function userIsInteracting() {
-  // Elak gantikan DOM (yang boleh tutup dropdown terbuka / buang focus) bila
-  // user tengah pilih option dalam <select> di dalam #devices.
-  const active = document.activeElement;
-  return active && active.tagName === "SELECT" && active.closest("#devices");
+  // Elak gantikan DOM (tutup dropdown / padam nombor yang sedang ditaip) semasa pengguna pilih/menaip.
+  const a = document.activeElement;
+  return a && (a.tagName === "SELECT" || a.tagName === "INPUT") && a.closest("#devices, #sheet-body");
 }
 
 async function loadDevices() {
-  const statusEl = document.getElementById("status-msg");
   try {
-    devicesCache = await fetchJSON("/api/devices");
-    const msg = `${devicesCache.length} device dijumpai. Auto-refresh setiap 10 saat.`;
-    if (statusEl.textContent !== msg) statusEl.textContent = msg;   // elak screen reader umum semula tiap 10s
-    statusEl.classList.remove("error");
-    if (!userIsInteracting()) {
-      document.getElementById("devices").innerHTML = devicesHtml();
-    }
+    const fresh = await fetchJSON("/api/devices");
+    for (const [i, t] of Object.entries(pendingTemp)) if (fresh[i]) fresh[i].target_temp = t;  // jangan batalkan tekanan +/- yang belum dihantar
+    devicesCache = fresh;
+    loaded = true;
+    setStatus(`${devicesCache.length} devices found. Auto-refresh every 10 seconds.`, false);
+    if (selDev >= devicesCache.length) selDev = 0;
+    if (!userIsInteracting()) renderAll();
   } catch (err) {
-    statusEl.textContent = `Ralat sambung ke ConnectLife: ${err.message}. Cuba refresh page.`;
-    statusEl.classList.add("error");
+    setStatus(`Could not reach ConnectLife: ${err.message}. Try refreshing the page.`, true);
   }
 }
 
@@ -602,20 +823,37 @@ async function loadOptions() {
   try {
     options = await fetchJSON("/api/options");
   } catch (err) {
-    // Diam-diam retry bila loadDevices jalan lepas ni — elak uncaught rejection
-    // kalau request ni abort (contoh: tab ditutup/navigate semasa request on-flight).
+    // Diam-diam; loadDevices jalan lepas ni (elak uncaught rejection kalau request abort).
   }
 }
 
-function rerenderDevices() {
-  document.getElementById("devices").innerHTML = devicesHtml();
+async function loadUsage() {
+  const range = usageRange;
+  const period = range === "month" ? usageMonth : usageYear;
+  const qs = range === "month" ? (period ? `month=${period}` : "month=" + (curMonth() || "")) : (period ? `year=${period}` : "year=" + (curYear() || ""));
+  try {
+    // Kali pertama (belum tahu "hari ini" dari server): minta 1 hari dahulu untuk dapat tarikh & mula rekod.
+    if (!usageMeta) {
+      const head = await fetchJSON("/api/usage?days=1");
+      usageMeta = { today: head.today, recording_since: head.recording_since };
+    }
+    const q = qs.endsWith("=") ? (range === "month" ? `month=${curMonth()}` : `year=${curYear()}`) : qs;
+    const data = await fetchJSON(`/api/usage?${q}`);
+    if (range !== usageRange || period !== (range === "month" ? usageMonth : usageYear)) return;   // pengguna dah tukar tempoh
+    usageMeta = { today: data.today, recording_since: data.recording_since };
+    usageData = data;
+    usageError = null;
+  } catch (err) {
+    usageError = err.message;
+  }
+  if (document.activeElement?.id !== "period-select") renderPeriod();   // jangan tutup dropdown yang sedang dibuka
+  renderUsage();
 }
 
 async function sendUpdate(index, optimisticPatch, body) {
-  // Apply the change to the UI immediately (cloud status can take a few
-  // seconds to catch up), then send it and re-sync from the server shortly after.
+  // Tunjuk perubahan serta-merta (status cloud lambat beberapa saat), hantar, lalu segerak semula.
   Object.assign(devicesCache[index], optimisticPatch);
-  rerenderDevices();
+  renderAll();
   const puid = devicesCache[index].puid;
   try {
     await fetchJSON(`/api/devices/${puid}/set`, {
@@ -624,42 +862,33 @@ async function sendUpdate(index, optimisticPatch, body) {
       body: JSON.stringify(body),
     });
   } catch (err) {
-    document.getElementById("status-msg").textContent = `Ralat hantar command: ${err.message}`;
-    document.getElementById("status-msg").classList.add("error");
+    setStatus(`Could not send command: ${err.message}`, true);
   }
   setTimeout(loadDevices, 4000);
 }
 
-const SIMPLE_TOGGLE_FIELDS = ["eco", "super", "fresh_air", "purify", "fan_mute", "heat_8c", "display_light", "ai_mode"];
+function setPeriod(value) {
+  if (usageRange === "month") usageMonth = value; else usageYear = value;
+  chartScroll = null;
+  usageData = null;
+  $("#usage-body").innerHTML = '<p class="msg">Loading usage data…</p>';
+  renderPeriod();
+  loadUsage();
+}
 
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-action]");
-  if (!btn || btn.disabled) return;
-  const index = Number(btn.dataset.device);
-  const device = devicesCache[index];
-  if (!device) return;
-  const action = btn.dataset.action;
-
-  if (action === "power") {
-    sendUpdate(index, { power: !device.power }, { power: !device.power });
-  } else if (action === "temp-up") {
-    const t = Math.min(32, (device.target_temp || 24) + 1);
-    sendUpdate(index, { target_temp: t }, { target_temp: t });
-  } else if (action === "temp-down") {
-    const t = Math.max(16, (device.target_temp || 24) - 1);
-    sendUpdate(index, { target_temp: t }, { target_temp: t });
-  } else if (SIMPLE_TOGGLE_FIELDS.includes(action)) {
-    sendUpdate(index, { [action]: !device[action] }, { [action]: !device[action] });
-  } else if (action === "timer-quick") {
-    setTimer(index, Number(btn.dataset.minutes));
-  } else if (action === "timer-custom") {
-    const input = document.getElementById(`timer-mins-${index}`);
-    const minutes = Number(input.value);
-    if (minutes > 0) setTimer(index, minutes);
-  } else if (action === "timer-cancel") {
-    cancelTimer(index);
-  }
-});
+function nudgeTemp(index, delta) {
+  // Kemas kini UI serta-merta, hantar SEKALI bila pengguna berhenti menekan (elak banjir arahan).
+  const d = devicesCache[index];
+  const t = Math.max(16, Math.min(32, (pendingTemp[index] ?? d.target_temp ?? 24) + delta));
+  pendingTemp[index] = t;
+  d.target_temp = t;
+  renderAll();
+  clearTimeout(tempTimers[index]);
+  tempTimers[index] = setTimeout(() => {
+    delete pendingTemp[index];
+    sendUpdate(index, {}, { target_temp: t });
+  }, 700);
+}
 
 async function setTimer(index, minutes) {
   const puid = devicesCache[index].puid;
@@ -670,10 +899,10 @@ async function setTimer(index, minutes) {
       body: JSON.stringify({ minutes, action: "off" }),
     });
     devicesCache[index].timer = res.timer;
-    rerenderDevices();
+    closeSheet();
+    renderAll();
   } catch (err) {
-    document.getElementById("status-msg").textContent = `Ralat set timer: ${err.message}`;
-    document.getElementById("status-msg").classList.add("error");
+    setStatus(`Could not set timer: ${err.message}`, true);
   }
 }
 
@@ -682,23 +911,77 @@ async function cancelTimer(index) {
   try {
     await fetchJSON(`/api/devices/${puid}/timer`, { method: "DELETE" });
     devicesCache[index].timer = null;
-    rerenderDevices();
+    closeSheet();
+    renderAll();
   } catch (err) {
-    document.getElementById("status-msg").textContent = `Ralat batal timer: ${err.message}`;
-    document.getElementById("status-msg").classList.add("error");
+    setStatus(`Could not cancel timer: ${err.message}`, true);
   }
 }
 
+/* ---------- Acara ---------- */
+document.addEventListener("click", (e) => {
+  if (e.target === sheetEl) { closeSheet(); return; }   // klik di luar sheet
+  const btn = e.target.closest("button[data-action]");
+  if (!btn || btn.disabled) return;
+  const action = btn.dataset.action;
+
+  if (action === "sheet-close") { closeSheet(); return; }
+  if (action === "set-range") {
+    usageRange = btn.dataset.range;
+    chartScroll = null;
+    document.querySelectorAll("[data-action='set-range']").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === usageRange)));
+    usageData = null;
+    $("#usage-body").innerHTML = '<p class="msg">Loading usage data…</p>';
+    renderPeriod();
+    loadUsage();
+    return;
+  }
+  if (action === "period-step") {
+    const list = periodList();
+    const cur = usageRange === "month" ? pickedMonth() : pickedYear();
+    const next = list[list.indexOf(cur) + Number(btn.dataset.step)];
+    if (next) setPeriod(next);
+    return;
+  }
+  if (action === "pick-dev") { location.hash = `#${view}/${btn.dataset.device}`; return; }
+  if (action === "pick-day") { selDays[`${btn.dataset.puid}|${usageRange}|${usageRange === "month" ? pickedMonth() : pickedYear()}`] = btn.dataset.date; renderAll(); return; }
+
+  const index = Number(btn.dataset.device);
+  const device = devicesCache[index];
+  if (!device) return;
+
+  if (action === "open-sheet") openSheet(btn.dataset.sheet, index);
+  else if (action === "power") sendUpdate(index, { power: !device.power }, { power: !device.power });
+  else if (action === "temp-up") nudgeTemp(index, +1);
+  else if (action === "temp-down") nudgeTemp(index, -1);
+  else if (action === "set-mode") sendUpdate(index, { mode: btn.dataset.value }, { mode: btn.dataset.value });
+  else if (action === "set-fan") sendUpdate(index, { fan: btn.dataset.value }, { fan: btn.dataset.value });
+  else if (SIMPLE_TOGGLE_FIELDS.includes(action)) sendUpdate(index, { [action]: !device[action] }, { [action]: !device[action] });
+  else if (action === "timer-quick") setTimer(index, Number(btn.dataset.minutes));
+  else if (action === "timer-custom") {
+    const minutes = Number($(`#timer-mins-${index}`).value);
+    if (minutes > 0) setTimer(index, minutes);
+  } else if (action === "timer-cancel") cancelTimer(index);
+});
+
 document.addEventListener("change", (e) => {
+  if (e.target.id === "period-select") { setPeriod(e.target.value); return; }
   const sel = e.target.closest("select[data-field]");
   if (!sel) return;
   const index = Number(sel.dataset.device);
-  const device = devicesCache[index];
-  if (!device) return;
+  if (!devicesCache[index]) return;
   let value = sel.value;
   if (sel.dataset.field === "temp_compensate") value = Number(value);
   sendUpdate(index, { [sel.dataset.field]: value }, { [sel.dataset.field]: value });
 });
+
+// Ingat <details> yang terbuka (kad dijana semula setiap auto-refresh).
+document.addEventListener("toggle", (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLDetailsElement)) return;
+  if (el.dataset.panel === "raw") rawOpen = el.open;
+  else if (el.dataset.panel === "usage-table") usageTableOpen = el.open;
+}, true);
 
 if ("serviceWorker" in navigator) {
   // Hanya jalan pada konteks selamat (localhost atau HTTPS); diam kalau tak.
@@ -706,9 +989,13 @@ if ("serviceWorker" in navigator) {
 }
 
 (async function init() {
+  readHash();
+  renderAll();
   await loadOptions();
   await loadDevices();
   setInterval(loadDevices, 10000);
+  loadUsage();
+  setInterval(loadUsage, 300000);
 })();
 </script>
 </body>
