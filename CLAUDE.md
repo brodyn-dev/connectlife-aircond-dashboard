@@ -33,4 +33,4 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 - **Jangan reka nombor.** Kadar tarif, spesifikasi unit dan anggaran kWh mesti ada sumber; tandakan anggaran sebagai anggaran ("est." / "rough").
 - **UI Inggeris.** Susun atur: satu skrin tanpa scroll panjang; hierarki konsisten (tajuk halaman lebih besar daripada tajuk panel); lebar elemen sepadan.
 - **Design:** lulus `node ~/.claude/skills/hallmark/scripts/sloplint.mjs static/index.html --genre modern-minimal --scope app` (0 FAIL/REFLEX/WARN); ikut `web-launch-checklist` (kontras, fokus, empty/error state). Uji pada 390px (fon) dan desktop selepas ubah UI.
-- **Git:** email repo-local noreply GitHub (privacy). Commit/push hanya bila user minta, atau pada tamat sesi. Jangan `push --force` / `--no-verify`.
+- **Git:** repo ini PUBLIC. Tulis mesej commit dalam **English** (ringkas, imperatif). Email repo-local noreply GitHub (privacy). Commit/push hanya bila user minta, atau pada tamat sesi. Jangan `push --force` / `--no-verify`.
