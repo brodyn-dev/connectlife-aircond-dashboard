@@ -5,6 +5,8 @@ Buka: http://127.0.0.1:5000
 """
 
 import datetime as dt
+import json
+from pathlib import Path
 
 from flask import Flask, jsonify, request
 
@@ -264,6 +266,47 @@ def api_cancel_timer(puid: str):
 def api_usage():
     days = request.args.get("days", 14, type=int)
     return jsonify(usage_log.summary(days, request.args.get("month"), request.args.get("year")))
+
+
+# --- Tarif elektrik (untuk anggaran kos). Kadar boleh diubah pengguna; disimpan dalam tariff.json (gitignored). ---
+TARIFF_FILE = Path(__file__).with_name("tariff.json")
+# Kadar asas TNB domestik Semenanjung (RP4, mulai Julai 2025): tenaga 27.03 + kapasiti 4.55 + rangkaian 12.85 sen/kWh.
+# Tidak termasuk AFA, SST, EEI, KWTBB, caj runcit. Angka datang daripada laman pihak ketiga yang merujuk Suruhanjaya Tenaga;
+# laman rasmi TNB tak dapat dibaca secara automatik, jadi pengguna disarankan sahkan dengan bil sendiri.
+DEFAULT_TARIFF_SEN = 44.43
+
+
+def _read_tariff() -> float:
+    try:
+        v = float(json.loads(TARIFF_FILE.read_text(encoding="utf-8"))["sen_per_kwh"])
+        if 1 <= v <= 200:
+            return v
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return DEFAULT_TARIFF_SEN
+
+
+@app.get("/api/tariff")
+def api_get_tariff():
+    v = _read_tariff()
+    return jsonify({"sen_per_kwh": v, "default_sen_per_kwh": DEFAULT_TARIFF_SEN, "is_default": v == DEFAULT_TARIFF_SEN})
+
+
+@app.post("/api/tariff")
+def api_set_tariff():
+    body = request.get_json(silent=True) or {}
+    raw = body.get("sen_per_kwh")
+    if raw is None:   # null = reset ke lalai
+        TARIFF_FILE.unlink(missing_ok=True)
+        return api_get_tariff()
+    try:
+        v = round(float(raw), 2)
+    except (TypeError, ValueError):
+        return jsonify({"error": "sen_per_kwh must be a number"}), 400
+    if not (1 <= v <= 200):
+        return jsonify({"error": "sen_per_kwh must be between 1 and 200"}), 400
+    TARIFF_FILE.write_text(json.dumps({"sen_per_kwh": v}), encoding="utf-8")
+    return api_get_tariff()
 
 
 @app.get("/api/options")

@@ -213,8 +213,13 @@
   .usage-panel:not([data-active]) { display: none; }
   .usage-panel { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 28px; padding: 1.25rem; }
   .usage-panel h2 { font-weight: 300; font-size: 1.5rem; letter-spacing: -0.025em; }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 1rem 0 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
-  .stats.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 0.75rem; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.75rem; margin: 1rem 0 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+  .stats { row-gap: 0.9rem; }
+  .rate-btn { padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; min-height: 44px; }
+  .rate-btn small { font-size: 0.875rem; }
+  .tariff-note { margin: 0 0 1rem; font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
+  .tariff-note strong { color: var(--text); font-weight: 500; }
+  .stats dd small { font-size: 0.875rem; color: var(--muted); }
   .stats dt { font-size: var(--label); color: var(--muted); }
   .stats dd { font-weight: 300; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.5rem; font-size: var(--label); color: var(--muted); }
@@ -556,8 +561,28 @@ function renderAdvSheet(device, index) {
 }
 let rawOpen = false;
 
+function renderTariffSheet() {
+  const t = tariff;
+  return `
+    <p class="tariff-note">Cost = estimated kWh × this rate. The default <strong>${t.default_sen_per_kwh} sen/kWh</strong> is the base TNB domestic rate (energy 27.03 + capacity 4.55 + network 12.85). It leaves out AFA, service tax, EEI rebate, KWTBB and the retail charge, so your real marginal cost can be higher or lower.</p>
+    <div class="sheet-sec">
+      <label for="tariff-input">Rate (sen per kWh)</label>
+      <div class="timer-row">
+        <input type="number" id="tariff-input" min="1" max="200" step="0.01" inputmode="decimal" value="${t.sen_per_kwh}" style="width:7rem">
+        <button type="button" data-action="tariff-save" data-device="0">Save</button>
+        <button type="button" data-action="tariff-reset" data-device="0" ${t.is_default ? "disabled" : ""}>Reset to default</button>
+      </div>
+    </div>
+    <p class="tariff-note">Figures come from third-party sites citing the Energy Commission; the official TNB page could not be read automatically. To tune it, use your own bill (total RM ÷ kWh) and save that rate here.</p>`;
+}
+
 function renderSheet() {
   if (!sheetState) return;
+  if (sheetState.type === "tariff") {
+    $("#sheet-title").textContent = "Electricity rate";
+    if (!sheetState.rendered) { $("#sheet-body").innerHTML = renderTariffSheet(); sheetState.rendered = true; }   // sekali sahaja per bukaan, supaya nilai yang ditaip tak terpadam
+    return;
+  }
   const device = devicesCache[sheetState.index];
   if (!device) { closeSheet(); return; }
   $("#sheet-title").textContent = `${device.name}: ${sheetState.type === "timer" ? "Timer" : "More settings"}`;
@@ -601,8 +626,14 @@ function renderUsage() {
 
 const MAX_FLOOR = { month: 4 * 3600, year: 40 * 3600 };   // paksi minimum supaya bar kecil tak nampak penuh
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+let tariff = null;       // { sen_per_kwh, default_sen_per_kwh, is_default } dari server
 let usageMonth = null;   // "YYYY-MM" dipilih; null = bulan semasa (ikut server)
 let usageYear = null;    // "YYYY" dipilih; null = tahun semasa
+
+function rm(kwh) { return tariff ? `RM ${(kwh * tariff.sen_per_kwh / 100).toFixed(2)}` : "—"; }
+async function loadTariff() {
+  try { tariff = await fetchJSON("/api/tariff"); } catch (err) { /* anggaran kos disorok sehingga kadar dapat dimuat */ }
+}
 
 function curMonth() { return usageMeta ? usageMeta.today.slice(0, 7) : null; }
 function curYear() { return usageMeta ? usageMeta.today.slice(0, 4) : null; }
@@ -688,7 +719,33 @@ function bucketName(b) {
   return `${MONTHS[Number(b.key.slice(5)) - 1]} ${b.key.slice(0, 4)}`;
 }
 
+// Kuasa input pada label unit (W), ikut feature_code. Guna untuk anggaran kasar unit yang tak lapor voltan/arus.
+// 199 = Office AS10E4KAA (900 W), 105 = Living room AI10KAGS2 (830 W); kedua-duanya 1HP inverter R32 Hisense.
+const NAMEPLATE_W = { 199: 900, 105: 830 };
+
+function roughFactor(dev) {
+  // kWh sesaat-buka: purata unit rujukan (ada data arus) dalam tempoh yang sama, diskala ikut nisbah kuasa label.
+  if (dev.days.some((d) => d.est_kwh !== null)) return null;   // unit ini ada bacaan sendiri
+  const code = (devicesCache.find((d) => d.puid === dev.puid) || {}).feature_code;
+  if (!NAMEPLATE_W[code]) return null;
+  for (const ref of usageData.devices) {
+    if (ref.puid === dev.puid) continue;
+    const rc = (devicesCache.find((d) => d.puid === ref.puid) || {}).feature_code;
+    const withEst = ref.days.filter((d) => d.est_kwh !== null && d.on_s > 0);
+    if (!NAMEPLATE_W[rc] || !withEst.length) continue;
+    const kwh = withEst.reduce((a, d) => a + d.est_kwh, 0);
+    const secs = withEst.reduce((a, d) => a + d.on_s, 0);
+    return (kwh / secs) * (NAMEPLATE_W[code] / NAMEPLATE_W[rc]);
+  }
+  return null;
+}
+
 function usagePanel(dev, active) {
+  const rough = roughFactor(dev);
+  if (rough !== null) {
+    dev = { ...dev, days: dev.days.map((d) => ({ ...d, est_kwh: d.recorded_s === 0 ? null : d.on_s * rough })) };
+  }
+  const tag = rough !== null ? "rough" : "est.";
   const buckets = bucketsFor(dev);
   const selKey = selDays[`${dev.puid}|${usageRange}|${usageRange === "month" ? pickedMonth() : pickedYear()}`];
   const todayKey = usageRange === "year" ? usageData.today.slice(0, 7) : usageData.today;
@@ -718,15 +775,15 @@ function usagePanel(dev, active) {
   } else {
     const mode = sel.top_mode ? (OPTION_LABELS.mode[sel.top_mode] || sel.top_mode) : null;
     const over = unit === "month" ? ` over ${sel.used} ${sel.used === 1 ? "day" : "days"}` : "";
-    detail = `<b>${bucketName(sel)}</b>: on for <b>${fmtDur(sel.on_s)}</b>${over}${mode ? `, mostly ${esc(mode)}` : ""}, recorded ${fmtDur(sel.recorded_s)}${sel.est_kwh !== null ? `, about ${sel.est_kwh.toFixed(2)} kWh` : ""}.`;
+    detail = `<b>${bucketName(sel)}</b>: on for <b>${fmtDur(sel.on_s)}</b>${over}${mode ? `, mostly ${esc(mode)}` : ""}, recorded ${fmtDur(sel.recorded_s)}${sel.est_kwh !== null ? `, ${rough !== null ? "roughly" : "about"} ${sel.est_kwh.toFixed(2)} kWh (${rm(sel.est_kwh)})` : ""}.`;
   }
 
-  const per = usageRange === "month" ? monthLabel(pickedMonth()) : pickedYear();
-  const stats = [[`Total, ${per}`, fmtDur(total)], ["Days used", String(used)], ["Avg per used day", fmtDur(avg)]];
+  const stats = [["Total on", fmtDur(total)], ["Days used", String(used)], ["Avg per used day", fmtDur(avg)]];
   {
-    // Selalu 4 sel supaya kedua-dua unit sejajar; unit tanpa data arus tunjuk n/a (bukan 0).
+    // Selalu 6 sel supaya kedua-dua unit sejajar; unit tanpa data arus tunjuk n/a (bukan 0).
     const kwh = buckets.reduce((a, b) => a + (b.est_kwh || 0), 0);
-    stats.push([`Energy (est.)`, hasEst ? `${kwh.toFixed(2)}<small> kWh</small>` : "n/a"]);
+    stats.push([`Energy (${tag})`, hasEst ? `${kwh.toFixed(2)}<small> kWh</small>` : "n/a"]);
+    stats.push([`Cost (${tag})`, hasEst && tariff ? rm(kwh) : "n/a"]);
   }
 
   const rows = [...buckets].filter((b) => !b.future).reverse().map((b) => `<tr>
@@ -740,11 +797,12 @@ function usagePanel(dev, active) {
   return `
     <div class="usage-panel" ${active}>
       <h2>${esc(dev.name)}</h2>
-      <dl class="stats four">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}
+        <div><dt>Rate</dt><dd>${tariff ? `<button type="button" class="rate-btn" data-action="open-sheet" data-sheet="tariff" data-device="0" aria-label="Edit electricity rate, currently ${tariff.sen_per_kwh} sen per kilowatt-hour">${tariff.sen_per_kwh}<small> sen/kWh</small></button>` : "—"}</dd></div></dl>
       <div class="chart-head"><span>${heading}</span><span>Max ${fmtDur(max)}</span></div>
       <div class="chart-scroll"><div class="chart ${usageRange}" role="group" aria-label="${heading}">${cols}</div></div>
       <p class="chart-detail" aria-live="polite">${detail}</p>
-      <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}.${hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p>
+      <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}.${rough !== null ? " This unit reports no electrical data, so its energy is a rough guess: the other unit's average energy per hour on, scaled by the rated input power on the nameplates (both 1HP inverter). Treat it as indicative only." : hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p>
       <details class="raw" data-panel="usage-table" ${usageTableOpen ? "open" : ""}>
         <summary>Full table</summary>
         <div class="table-wrap"><table class="usage-table">
@@ -867,6 +925,20 @@ async function sendUpdate(index, optimisticPatch, body) {
   setTimeout(loadDevices, 4000);
 }
 
+async function saveTariff(value) {
+  try {
+    tariff = await fetchJSON("/api/tariff", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sen_per_kwh: value }),
+    });
+    closeSheet();
+    renderUsage();
+  } catch (err) {
+    setStatus(`Could not save rate: ${err.message}`, true);
+  }
+}
+
 function setPeriod(value) {
   if (usageRange === "month") usageMonth = value; else usageYear = value;
   chartScroll = null;
@@ -962,6 +1034,8 @@ document.addEventListener("click", (e) => {
     const minutes = Number($(`#timer-mins-${index}`).value);
     if (minutes > 0) setTimer(index, minutes);
   } else if (action === "timer-cancel") cancelTimer(index);
+  else if (action === "tariff-save") saveTariff(Number($("#tariff-input").value));
+  else if (action === "tariff-reset") saveTariff(null);
 });
 
 document.addEventListener("change", (e) => {
@@ -992,6 +1066,7 @@ if ("serviceWorker" in navigator) {
   readHash();
   renderAll();
   await loadOptions();
+  loadTariff().then(renderUsage);
   await loadDevices();
   setInterval(loadDevices, 10000);
   loadUsage();

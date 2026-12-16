@@ -18,3 +18,6 @@ dashboard.log
 usage.db
 usage.db-wal
 usage.db-shm
+
+# Kadar tarif pengguna
+tariff.json
