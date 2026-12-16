@@ -2,6 +2,17 @@
 
 > Entri terbaru letak ATAS. Baca ni dulu sebelum mula kerja apa-apa dalam projek ni.
 
+## 2026-12-16 — Hallmark polish (anti-AI-slop) atas restyle Sélune
+
+`sloplint --scope app` awal: 12 FAIL, 10 REFLEX, 1 WARN → sekarang 0/0/0 (render tier tak jalan, tiada Chrome; disemak manual dalam browser pane). Dibuang: eyebrow hero ("/ Dashboard", "Hisense · ConnectLife"), label "/01" pada kad, semua huruf besar berjarak (badge, label, butang, summary), titik status ●/○, `#fff` tulen (kini `#fffaf8`), SVG chevron berwarna literal (kini gradient guna token), data sensor dari serif ke Montserrat tabular. Stamp Hallmark jadi baris pertama CSS. **Structural (dicetak, tak diubah):** hero wordmark besar tak lazim untuk app screen; kalau nak lebih "alat" boleh kecilkan hero. Rujukan web: Sélune tak jumpa dalam carian; NN/g smart-device best practices (maklum balas status segera) — dah dipenuhi oleh optimistic update + status line.
+
+## 2026-12-16 — Restyle dashboard ikut "Sélune online store" (Behance)
+
+**Apa berubah:** `static/index.html` (CSS + header sahaja, JS/logic tak disentuh) di-restyle ikut rujukan Sélune: hero coral dengan wordmark serif putih besar, latar gradient peach→putih, kad putih radius 24, label "/01" gaya slide spec, butang/chip/select bentuk pill, nombor suhu & sensor dalam serif. Palette: coral `#FF6F61`, peach `#FFB7A5`, ink `#1C1C1C`, kelabu `#919191`. Menggantikan palette happyhues #8 (teal/coral lama).
+**Font:** Montserrat 400/500/600 + Playfair Display 400/600, self-host dalam `static/fonts/` (tiada request ke Google; sesuai browser privasi). Lovelace (font asal rujukan) berbayar, Playfair pengganti terdekat yang percuma.
+**Keputusan kontras:** `#FF6F61` gagal 4.5:1 untuk teks kecil → teks coral guna `--coral-text #C23B2E`, hero guna `#F2584A` (putih besar 3.4:1), teks kecil atas coral guna ink. Status ON/pressed ada penanda bukan warna sahaja (● / ✓).
+**Verify:** dah semak dalam browser pane (desktop sempit), tiada console error. Belum diuji pada mobile sebenar / dark mode.
+
 ## 2026-11-26 — Projek baru mula, research feasibility dulu (belum code)
 
 **Konteks:** User ada aircond Hisense yang dikawal guna app rasmi "ConnectLife" (phone app). Nak tahu boleh ke control aircond tu dari PC (sebab PC & aircond guna WiFi line yang sama).
