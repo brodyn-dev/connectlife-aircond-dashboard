@@ -4,6 +4,7 @@
 
 ## Status semasa
 
+- **Repo PUBLIC** (MIT) sejak 2026-12-16, ada README + screenshot. Sejarah git ditulis semula sekali untuk tukar emel pengarang kepada noreply GitHub; jangan commit dengan emel peribadi. Komen kod dalam English; PROGRESS.md/CLAUDE.md kekal Melayu.
 - **Siap & berfungsi.** Flask dashboard di `127.0.0.1:5000`, auto-start melalui Startup folder Windows (perlu log masuk Windows). Kod dah di-push ke GitHub (`main`).
 - **Akses fon:** PWA melalui Tailscale Serve (`https://<machine>.<tailnet>.ts.net/`, tailnet sahaja). Tailscale mesti ON pada fon; PC mesti hidup dan log masuk.
 - **UI:** tab Control | Usage, teks Inggeris, gaya Delivo gelap + aksen kuning, `sloplint --scope app` bersih. Kawalan padat satu skrin (Mode, Fan, Eco/Quiet/Turbo, Timer, More).
