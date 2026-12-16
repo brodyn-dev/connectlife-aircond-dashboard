@@ -6,39 +6,36 @@
 <meta name="description" content="Monitor dan kawal aircond Hisense (ConnectLife) terus dari PC, dalam rangkaian WiFi rumah sendiri.">
 <title>Aircond Dashboard, ConnectLife</title>
 <style>
-  /* Hallmark · checked: 2026-12-16 · genre: editorial (inferred) · scope: app
-   * floor: 0 FAIL · fixed: 54, 67, 7b, F6, 10, 1 · structural: hero wordmark in an app screen printed
-   * built: the project · redesign: polish · v2.0.0 */
-  /* Style rujukan: "Sélune online store" (Behance, Agrippina Semenova).
-   * Palette: coral #FF6F61 · peach #FFB7A5 · putih · ink #1C1C1C · kelabu #919191.
-   * Font: Montserrat (UI) + serif display (nama unit & suhu sasaran sahaja) kontras tinggi (Playfair Display
-   * sebagai pengganti Lovelace yang berbayar). Label biasa, tanpa huruf besar berjarak.
-   * Kontras: coral #FF6F61 gagal 4.5:1 untuk teks kecil → teks coral guna
-   * --coral-text; teks kecil atas coral guna ink. */
-  @font-face { font-family: "Montserrat"; font-weight: 400; font-display: swap; src: url("/static/fonts/montserrat-400.ttf") format("truetype"); }
-  @font-face { font-family: "Montserrat"; font-weight: 500; font-display: swap; src: url("/static/fonts/montserrat-500.ttf") format("truetype"); }
-  @font-face { font-family: "Montserrat"; font-weight: 600; font-display: swap; src: url("/static/fonts/montserrat-600.ttf") format("truetype"); }
-  @font-face { font-family: "Playfair Display"; font-weight: 400; font-display: swap; src: url("/static/fonts/playfair-400.ttf") format("truetype"); }
-  @font-face { font-family: "Playfair Display"; font-weight: 600; font-display: swap; src: url("/static/fonts/playfair-600.ttf") format("truetype"); }
+  /* Hallmark · checked: 2026-12-16 · genre: modern-minimal (inferred) · scope: app
+   * floor: 0 FAIL · built: the project · redesign: restyle · v2.0.0 */
+  /* Rujukan: "Delivo, Logistics Dashboard" (Behance, Yevhen Vlasenko).
+   * Gelap hampir hitam yang hangat, panel bulat dengan kilau kuning-zaitun di atas,
+   * satu aksen kuning (ganti coral/oren yang memenatkan mata), font grotesk nipis
+   * (Hanken Grotesk 300 untuk nombor besar), nombor besar + unit kecil di sebelah,
+   * skala tanda tick ala "one mark = one shipment".
+   * Kontras: teks utama atas panel ~14:1, muted ~6:1, kuning atas ink gelap ~12:1. */
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 300; font-display: swap; src: url("/static/fonts/hanken-300.ttf") format("truetype"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 400; font-display: swap; src: url("/static/fonts/hanken-400.ttf") format("truetype"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 500; font-display: swap; src: url("/static/fonts/hanken-500.ttf") format("truetype"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 600; font-display: swap; src: url("/static/fonts/hanken-600.ttf") format("truetype"); }
 
   :root {
-    --white: #fffaf8;   /* putih ditint ke arah coral, bukan #fff tulen */
-    --ink: #1c1c1c;
-    --text: #1c1c1c;
-    --muted: #666666;          /* teks sekunder, 5.7:1 atas putih */
-    --grey: #919191;           /* hiasan sahaja (garis, ikon), bukan teks */
-    --coral: #ff6f61;          /* fill/hiasan */
-    --coral-hero: #f2584a;     /* latar hero: putih besar atas ni = 3.4:1 (large text) */
-    --coral-text: #c23b2e;     /* teks coral atas putih, 5.3:1 */
-    --peach: #ffb7a5;
-    --peach-soft: #ffe4dd;
-    --peach-wash: #fff1ed;
-    --line: #ebdfdb;
-    --field-border: #767676;   /* sempadan kawalan, 4.5:1 */
-    --serif: "Playfair Display", "Bodoni MT", Didot, Georgia, serif;
-    --sans: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --label: 0.8125rem;
-    --pad: clamp(1rem, 4vw, 2.5rem);   /* margin & gutter 40 di desktop (grid spec Sélune) */
+    color-scheme: dark;
+    --bg: #0e0e0c;
+    --panel: #161614;
+    --panel-2: #1d1d1a;
+    --glow: #2a2710;           /* kilau kuning-zaitun di puncak panel */
+    --line: #2c2c27;
+    --line-strong: #4a4a42;
+    --text: #ecebe3;           /* putih ditint hangat, bukan #fff */
+    --muted: #a09f94;
+    --accent: #f2d22e;         /* satu-satunya aksen: aksi utama, pilihan, status */
+    --accent-ink: #15140a;     /* teks atas kuning */
+    --danger: #ff9a86;         /* offline / fault, teks & garis atas gelap */
+    --danger-bg: #2b1a16;
+    --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --label: 0.875rem;
+    --pad: clamp(1rem, 4vw, 2.5rem);
   }
   * { box-sizing: border-box; }
   html, body { overflow-x: clip; }
@@ -47,40 +44,32 @@
     font-family: var(--sans);
     font-weight: 400;
     color: var(--text);
-    background: var(--white);
+    background: var(--bg);
     -webkit-font-smoothing: antialiased;
   }
 
-  /* ===== Hero (kulit slide Sélune: coral + wordmark putih besar) ===== */
+  /* ===== Bar atas (nipis, supaya kad nampak tanpa scroll) ===== */
   header {
-    background: var(--coral-hero);
-    color: var(--ink);
-    padding: var(--pad) var(--pad) calc(var(--pad) * 1.25);
+    padding: 1.25rem var(--pad);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
   }
   header h1 {
-    margin: clamp(1rem, 4vw, 2.5rem) 0 0;
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: clamp(4rem, 17vw, 11rem);
-    line-height: 0.9;
-    letter-spacing: -0.02em;
-    color: var(--white);
-    text-wrap: balance;
+    margin: 0;
+    font-weight: 300;
+    font-size: 2.25rem;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--text);
   }
-  header p {
-    margin: clamp(1rem, 3vw, 2rem) 0 0;
-    max-width: 34rem;
-    font-size: 0.95rem;
-    line-height: 1.5;
-  }
+  header p { margin: 0; font-size: 0.9rem; line-height: 1.4; color: var(--muted); }
 
-  /* ===== Latar peach → putih (gradient slide Katalog/Keranjang) ===== */
-  .stage {
-    background: linear-gradient(180deg, var(--peach-soft) 0, var(--white) 900px);
-    background-repeat: no-repeat;
-  }
   #status-msg {
-    padding: 1.25rem var(--pad) 0;
+    padding: 0.9rem var(--pad) 0;
     font-size: var(--label);
     color: var(--muted);
   }
@@ -88,63 +77,63 @@
     margin: 1rem var(--pad) 0;
     padding: 0.9rem 1.25rem;
     border-radius: 999px;
-    color: var(--ink);
-    font-weight: 600;
-    background: var(--white);
-    border: 1.5px solid var(--coral-text);
+    color: var(--text);
+    font-weight: 500;
+    background: var(--danger-bg);
+    border: 1px solid var(--danger);
   }
   main {
     max-width: 1120px;
     margin: 0 auto;
-    padding: var(--pad);
+    padding: 1.25rem var(--pad) var(--pad);
     display: grid;
     gap: var(--pad);
     grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
   }
 
-  /* ===== Kad ===== */
+  /* ===== Panel ===== */
   .card {
-    background: var(--white);
+    background: radial-gradient(120% 60% at 50% 0, var(--glow) 0, var(--panel) 70%);
     border: 1px solid var(--line);
-    border-radius: 24px;
+    border-radius: 28px;
     padding: clamp(1.25rem, 3vw, 2rem);
   }
   .card-head {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: start;
-    gap: 0.25rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
     margin-bottom: 1.25rem;
   }
   .card-head h2 {
     margin: 0;
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 2.25rem;
-    line-height: 1.05;
-    color: var(--coral-text);
+    font-weight: 300;
+    font-size: 2rem;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--text);
     text-wrap: balance;
   }
   .badge {
-    align-self: center;
     font-size: var(--label);
-    font-weight: 600;
+    font-weight: 500;
     padding: 0.3rem 0.9rem;
     border-radius: 999px;
     white-space: nowrap;
+    background: transparent;
   }
-  .badge.ok { background: var(--ink); color: var(--white); }
-  .badge.warn { background: var(--coral); color: var(--ink); }
+  .badge.ok { border: 1px solid var(--accent); color: var(--accent); }
+  .badge.warn { border: 1px solid var(--danger); color: var(--danger); }
   .fault-box {
-    background: var(--peach-wash);
-    border: 1.5px solid var(--coral-text);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger);
     border-radius: 16px;
     padding: 0.7rem 1rem;
     margin-bottom: 1rem;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     line-height: 1.45;
   }
-  .fault-box strong { color: var(--coral-text); }
+  .fault-box strong { color: var(--danger); }
 
   /* ===== Suhu ===== */
   .temps {
@@ -152,23 +141,38 @@
     justify-content: space-between;
     align-items: flex-end;
     gap: 1rem;
-    padding: 1rem 0 1.25rem;
+    padding: 1rem 0 0.5rem;
     border-top: 1px solid var(--line);
   }
   .temps .current {
     font-size: var(--label);
-    font-weight: 500;
     color: var(--muted);
     padding-bottom: 0.6rem;
   }
   .temps .target {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: 4rem;
-    font-variant-numeric: tabular-nums;
+    font-weight: 300;
+    font-size: 4.5rem;
     line-height: 0.95;
-    color: var(--ink);
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
   }
+  .temps .target small {
+    font-size: 1.25rem;
+    letter-spacing: 0;
+    margin-left: 0.25rem;
+    color: var(--muted);
+  }
+  /* skala tick 16 hingga 32°C: tanda kuning = suhu sasaran */
+  .scale {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    height: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .scale i { width: 2px; height: 0.6rem; background: var(--line-strong); border-radius: 1px; }
+  .scale i.on { height: 1.5rem; background: var(--accent); }
   .temp-controls {
     display: flex;
     align-items: center;
@@ -176,32 +180,27 @@
     gap: 0.75rem;
     margin-bottom: 1.25rem;
   }
-  .temp-controls span {
-    font-size: var(--label);
-    font-weight: 500;
-    color: var(--muted);
-  }
+  .temp-controls span { font-size: var(--label); color: var(--muted); }
   .temp-controls button {
     width: 3rem; height: 3rem;
     border-radius: 50%;
-    border: 1.5px solid var(--ink);
-    background: var(--white);
-    font: 400 1.5rem/1 var(--sans);
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    font: 300 1.5rem/1 var(--sans);
     cursor: pointer;
-    color: var(--ink);
+    color: var(--text);
   }
   .power-toggle {
     width: 100%;
     min-height: 3.25rem;
     padding: 0.85rem 1rem;
-    border: none;
     border-radius: 999px;
-    font: 600 1rem/1.2 var(--sans);
+    font: 500 1rem/1.2 var(--sans);
     cursor: pointer;
     margin-bottom: 1.25rem;
   }
-  .power-toggle[aria-pressed="true"] { background: var(--ink); color: var(--white); }
-  .power-toggle[aria-pressed="false"] { background: var(--coral); color: var(--ink); }
+  .power-toggle[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+  .power-toggle[aria-pressed="false"] { background: transparent; color: var(--text); border: 1px solid var(--line-strong); }
 
   /* ===== Medan & pilihan ===== */
   .field-grid {
@@ -213,7 +212,7 @@
   label {
     display: block;
     font-size: var(--label);
-    font-weight: 500;
+    font-weight: 400;
     margin-bottom: 0.4rem;
     color: var(--muted);
   }
@@ -224,50 +223,48 @@
     min-height: 44px;
     padding: 0.5rem 2.25rem 0.5rem 1.1rem;
     border-radius: 999px;
-    border: 1.5px solid var(--field-border);
-    background-color: var(--white);
+    border: 1px solid var(--line-strong);
+    background-color: var(--panel-2);
     background-image:
-      linear-gradient(45deg, transparent 50%, var(--ink) 50%),
-      linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+      linear-gradient(45deg, transparent 50%, var(--text) 50%),
+      linear-gradient(135deg, var(--text) 50%, transparent 50%);
     background-position: right 1.35rem center, right 1rem center;
     background-size: 6px 6px;
     background-repeat: no-repeat;
     color: var(--text);
-    font: 500 0.88rem var(--sans);
+    font: 400 0.95rem var(--sans);
     cursor: pointer;
   }
-  select:disabled { opacity: 0.5; cursor: not-allowed; background-color: var(--peach-wash); }
+  select:disabled { opacity: 0.5; cursor: not-allowed; }
   .switch-row {
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
     margin-top: 0.5rem;
   }
-  /* chip gaya "Regular / Medium / SemiBold" pada slide tipografi */
   .switch-row button {
     flex: 1;
     min-width: 96px;
     min-height: 44px;
     padding: 0.55rem 1rem;
     border-radius: 999px;
-    border: 1.5px solid var(--peach);
-    background: var(--peach-soft);
-    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--text);
     cursor: pointer;
-    font: 500 0.85rem var(--sans);
+    font: 400 0.9rem var(--sans);
     white-space: nowrap;
   }
-  .switch-row button[aria-pressed="true"] { background: var(--ink); color: var(--white); border-color: var(--ink); font-weight: 600; }
-  .switch-row button[aria-pressed="true"]::before { content: "✓ "; color: var(--peach); }
+  .switch-row button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .switch-row button[aria-pressed="true"]::before { content: "✓ "; }
   .switch-row button:disabled { opacity: 0.45; cursor: not-allowed; }
 
-  /* ===== Timer ===== */
+  /* ===== Timer (tanpa kotak dalam kotak: garis pemisah sahaja) ===== */
   .timer-box {
-    background: var(--peach-wash);
-    border-radius: 20px;
-    padding: 1rem 1.1rem;
-    margin-bottom: 1.25rem;
-    font-size: 0.88rem;
+    padding: 1rem 0;
+    margin-bottom: 0.5rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.95rem;
     line-height: 1.45;
   }
   .timer-box label { margin-bottom: 0.6rem; }
@@ -277,52 +274,53 @@
     min-width: 44px;
     padding: 0.4rem 0.9rem;
     border-radius: 999px;
-    border: 1.5px solid var(--ink);
-    background: var(--white);
-    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--text);
     cursor: pointer;
-    font: 500 0.82rem var(--sans);
+    font: 400 0.9rem var(--sans);
   }
   .timer-set-row input {
     min-height: 44px;
     padding: 0.3rem 0.9rem;
     border-radius: 999px;
-    border: 1.5px solid var(--field-border);
-    background: var(--white);
-    font: 500 0.85rem var(--sans);
+    border: 1px solid var(--line-strong);
+    background: var(--panel-2);
+    font: 400 0.9rem var(--sans);
     color: var(--text);
   }
-  .timer-box strong { font-weight: 600; }
+  .timer-set-row input::placeholder { color: var(--muted); }
+  .timer-box strong { font-weight: 600; color: var(--accent); }
   .timer-box > span { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
   .timer-box button[data-action="timer-cancel"] {
-    background: var(--coral); color: var(--ink); border: none; border-radius: 999px;
-    min-height: 44px; padding: 0.4rem 1.1rem; cursor: pointer; font: 600 0.8rem var(--sans);
+    background: transparent; color: var(--danger); border: 1px solid var(--danger); border-radius: 999px;
+    min-height: 44px; padding: 0.4rem 1.1rem; cursor: pointer; font: 500 0.9rem var(--sans);
   }
 
-  /* ===== Sensor (jadual spec gaya slide) ===== */
+  /* ===== Sensor: angka besar nipis, label kecil ===== */
   .sensor-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
     gap: 1rem 1.5rem;
-    margin: 1.25rem 0 0.5rem;
+    margin: 0.5rem 0;
     padding-top: 1rem;
     border-top: 1px solid var(--line);
     font-size: var(--label);
-    font-weight: 500;
     color: var(--muted);
   }
   .sensor-grid .stat b {
     display: block;
     margin-top: 0.15rem;
-    font-family: var(--sans);
-    font-weight: 600;
-    font-size: 1.25rem;
+    font-weight: 300;
+    font-size: 2rem;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
-    color: var(--ink);
+    color: var(--text);
   }
 
   /* ===== Panel lanjutan ===== */
-  details { margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.25rem; }
+  details { margin-top: 0.5rem; border-top: 1px solid var(--line); padding-top: 0.25rem; }
   details summary {
     cursor: pointer;
     list-style: none;
@@ -330,15 +328,15 @@
     justify-content: space-between;
     align-items: center;
     min-height: 44px;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    color: var(--ink);
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--text);
   }
   details summary::-webkit-details-marker { display: none; }
-  details summary::after { content: "+"; font: 400 1.5rem/1 var(--sans); }
+  details summary::after { content: "+"; font: 300 1.5rem/1 var(--sans); color: var(--accent); }
   details[open] summary::after { content: "−"; }
-  .raw-table { width: 100%; font-size: 0.75rem; border-collapse: collapse; margin-top: 0.5rem; }
-  .raw-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); }
+  .raw-table { width: 100%; font-size: 0.8rem; border-collapse: collapse; margin-top: 0.5rem; }
+  .raw-table td { padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
   .raw-table td:first-child { color: var(--muted); }
 
   /* ===== Interaksi ===== */
@@ -347,11 +345,13 @@
   }
   button:not(:disabled):active { transform: scale(0.97); }
   .temp-controls button:hover:not(:disabled),
-  .timer-set-row button:hover:not(:disabled) { background: var(--peach-soft); }
-  .switch-row button:not([aria-pressed="true"]):hover:not(:disabled) { background: var(--peach); }
-  .power-toggle:hover:not(:disabled) { filter: brightness(0.94); }
+  .timer-set-row button:hover:not(:disabled),
+  .switch-row button:not([aria-pressed="true"]):hover:not(:disabled),
+  .power-toggle[aria-pressed="false"]:hover:not(:disabled) { background: var(--panel-2); border-color: var(--text); }
+  .power-toggle[aria-pressed="true"]:hover:not(:disabled),
+  .switch-row button[aria-pressed="true"]:hover:not(:disabled) { filter: brightness(1.08); }
   button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible {
-    outline: 3px solid var(--ink);
+    outline: 3px solid var(--accent);
     outline-offset: 3px;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -462,6 +462,13 @@ function renderTimer(device, index) {
   `;
 }
 
+function renderScale(target) {
+  // Skala tick 16–32°C (julat butang +/−); tick kuning = suhu sasaran semasa.
+  let ticks = "";
+  for (let t = 16; t <= 32; t++) ticks += `<i${t === target ? ' class="on"' : ""}></i>`;
+  return `<div class="scale" aria-hidden="true">${ticks}</div>`;
+}
+
 function renderDevice(device, index) {
   const onlineBadge = device.online
     ? `<span class="badge ok">Online</span>`
@@ -494,8 +501,9 @@ function renderDevice(device, index) {
       ${faultBox}
       <div class="temps">
         <span class="current">Suhu bilik: ${device.current_temp ?? "—"}°C</span>
-        <span class="target">${device.target_temp ?? "—"}°C</span>
+        <span class="target">${device.target_temp ?? "—"}<small>°C</small></span>
       </div>
+      ${renderScale(device.target_temp)}
       <div class="temp-controls">
         <button type="button" data-action="temp-down" data-device="${index}" aria-label="Kurangkan suhu">−</button>
         <span>Target suhu</span>

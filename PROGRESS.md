@@ -2,6 +2,10 @@
 
 > Entri terbaru letak ATAS. Baca ni dulu sebelum mula kerja apa-apa dalam projek ni.
 
+## 2026-12-16 — Tukar design ke gaya "Delivo" (gelap + aksen kuning)
+
+User sakit mata dengan coral/oren Sélune → restyle ikut Behance "Delivo, Logistics Dashboard": latar gelap hangat `#0E0E0C`, panel bulat dengan kilau kuning-zaitun, satu aksen kuning `#F2D22E`, Hanken Grotesk 300/400/500/600 (self-host `static/fonts/hanken-*.ttf`; font Montserrat/Playfair dibuang). Header dimampatkan jadi bar nipis (kad nampak tanpa scroll). Tambah skala tick 16–32°C (tick kuning = suhu sasaran) dan unit °C kecil di sebelah nombor (perubahan kecil pada template JS, logic sama). Timer tak lagi kotak-dalam-kotak. `sloplint --scope app`: 0/0/0. Disemak di browser pane; belum diuji telefon.
+
 ## 2026-12-16 — Hallmark polish (anti-AI-slop) atas restyle Sélune
 
 `sloplint --scope app` awal: 12 FAIL, 10 REFLEX, 1 WARN → sekarang 0/0/0 (render tier tak jalan, tiada Chrome; disemak manual dalam browser pane). Dibuang: eyebrow hero ("/ Dashboard", "Hisense · ConnectLife"), label "/01" pada kad, semua huruf besar berjarak (badge, label, butang, summary), titik status ●/○, `#fff` tulen (kini `#fffaf8`), SVG chevron berwarna literal (kini gradient guna token), data sensor dari serif ke Montserrat tabular. Stamp Hallmark jadi baris pertama CSS. **Structural (dicetak, tak diubah):** hero wordmark besar tak lazim untuk app screen; kalau nak lebih "alat" boleh kecilkan hero. Rujukan web: Sélune tak jumpa dalam carian; NN/g smart-device best practices (maklum balas status segera) — dah dipenuhi oleh optimistic update + status line.
