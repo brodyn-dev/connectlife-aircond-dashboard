@@ -1,25 +1,36 @@
 # ConnectLife — kawal aircond Hisense dari PC
 
-**WAJIB: baca [PROGRESS.md](PROGRESS.md) dulu sebelum mula kerja, dan update dia lepas keputusan/pembetulan penting.**
+**WAJIB: baca bahagian atas [PROGRESS.md](PROGRESS.md) (Status semasa + Keputusan tetap + Isu terbuka) dulu sebelum mula kerja, dan update dia lepas keputusan/pembetulan penting.**
 
-## Apa projek ni
+## 1. Apa projek ni
 
-Dashboard web tempatan untuk monitor & control aircond Hisense (2 unit: "Office" & "Living room") dari PC, guna reverse-engineered ConnectLife cloud API. **Status: siap & berfungsi**, auto-start bila PC on.
+Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense (2 unit: "Office" & "Living room") dari PC dan fon, guna reverse-engineered ConnectLife cloud API. **Status: siap & berfungsi**, auto-start bila PC on.
 
-## Struktur projek (quick reference)
+## 2. Struktur projek
 
-- `app.py` — Flask server (routes `/api/devices`, `/api/devices/<puid>/set`, `/api/devices/<puid>/timer`, `/api/options`). Logic mapping raw property ↔ label mesra manusia ada di sini.
-- `cl_client.py` — background asyncio loop + 1 `ConnectLifeApi` session dikongsi semua request (reuse token), + logic timer (auto on/off local, bukan cloud-side) + `asyncio.Lock` untuk elak race condition concurrent call.
-- `static/index.html` — single-file dashboard (HTML+CSS+JS), ikut design skill Hallmark (scope "app screen"), palette happyhues.co #8 (cream/charcoal/teal/coral).
-- `control.py` / `list_devices.py` — script CLI ringkas (test/debug manual), bukan main interface — dashboard (`app.py`) yang main interface sekarang.
-- `run_dashboard.bat` / `start_dashboard_silent.vbs` / `stop_dashboard.bat` — auto-start (copy `start_dashboard_silent.vbs` dalam Windows Startup folder) & manual stop/start.
-- `.env` (gitignored) — credential ConnectLife (akaun asal, native password set via "Forgot Password" flow — BUKAN password Google SSO).
+- `app.py` — Flask server. Routes: `/api/devices`, `/api/devices/<puid>/set`, `/api/devices/<puid>/timer`, `/api/options`, `/api/usage` (`?month=YYYY-MM` / `?year=YYYY` / `?days=N`), `/api/tariff` (GET/POST), plus `/`, `/manifest.webmanifest`, `/sw.js`. Mapping raw property <-> label ada di sini.
+- `cl_client.py` — background asyncio loop + 1 `ConnectLifeApi` session dikongsi (reuse token), logic timer (auto on/off **local**, bukan cloud-side), `asyncio.Lock` elak race condition.
+- `usage_log.py` — logger SQLite (`usage.db`, gitignored): sampel tiap 60s, `summary()` kira jam buka/hari, anggaran kWh. Jurang >150s tak dikira.
+- `static/index.html` — dashboard satu fail (HTML+CSS+JS): tab Control | Usage, sheet Timer/More, carta penggunaan. Gaya Delivo (gelap + aksen kuning), font Hanken Grotesk (`static/fonts/`).
+- `static/manifest.webmanifest`, `static/sw.js`, `static/icons/` — PWA (SW hanya cache font/ikon).
+- `control.py` / `list_devices.py` — skrip CLI ringkas untuk debug, bukan interface utama.
+- `run_dashboard.bat` / `start_dashboard_silent.vbs` / `stop_dashboard.bat` — auto-start (salinan `.vbs` dalam Startup folder Windows) dan stop/start manual.
+- `.env` (gitignored) — credential ConnectLife (kata laluan native, BUKAN Google SSO). `tariff.json`, `usage.db` — data pengguna, gitignored.
+- `docs/PROGRESS-ARCHIVE.md` — entri PROGRESS lama (2026-11-26).
 
-**Cara run manual (kalau auto-start tak jalan/nak debug):** `venv\Scripts\python.exe app.py`, buka `http://localhost:5000`. Log ada di `dashboard.log`.
+**Run manual:** `venv\Scripts\python.exe app.py`, buka `http://localhost:5000`. Log: `dashboard.log`. Selepas ubah `app.py`/`usage_log.py`, restart (hentikan `pythonw` yang jalankan `app.py`, jalankan `start_dashboard_silent.vbs`). `index.html` dihantar tanpa cache, tak perlu restart.
 
-## Peraturan tetap projek ni
+**Akses fon:** PWA melalui Tailscale Serve (`tailscale serve --bg 5000`), tailnet sahaja.
 
-- **Jangan "clone" app ConnectLife dari awal.** Reuse community library yang dah reverse-engineer API (contoh `oyvindwe/connectlife`) — jangan reinvent reverse-engineering traffic/auth flow sendiri melainkan semua library sedia ada confirm tak jalan.
-- **Ni unofficial/reverse-engineered API** — sentiasa anggap ia boleh break/block bila-bila oleh Hisense. Jangan promise reliability tinggi kat user.
-- **Jangan letak credential ConnectLife (email/password akaun Hisense) terus dalam code.** Guna `.env` / config file yang di-gitignore.
-- Confirm model AC + model WiFi module (AEH-W4xx) sebelum pilih approach — local-LAN-ish (`kfirel/AirCon`, terhad model AEH-W4B1/W4E1) vs cloud-API-reverse-engineered (`oyvindwe/connectlife`).
+## 3. Peraturan tetap
+
+- **Jangan "clone" app ConnectLife dari awal.** Reuse library komuniti (`oyvindwe/connectlife`); jangan reinvent reverse-engineering auth.
+- **API tak rasmi.** Boleh break/block bila-bila. Jangan promise reliability tinggi.
+- **Credential ConnectLife hanya dalam `.env`** (gitignored). Tiada IC/akaun/kata laluan dalam fail yang di-commit.
+- **Server kekal bind `127.0.0.1`.** Tiada login pada dashboard, jadi jangan bind `0.0.0.0`. Akses jauh hanya melalui Tailscale.
+- **Jangan run `tailscale cert` dalam folder projek** (OneDrive sync kunci peribadi).
+- **Jam timer (HH:MM) dikira server-side** (`fire_at_local`). Browser privasi spoof timezone JS ke UTC, jadi jangan kira jam mutlak di klien.
+- **Jangan reka nombor.** Kadar tarif, spesifikasi unit dan anggaran kWh mesti ada sumber; tandakan anggaran sebagai anggaran ("est." / "rough").
+- **UI Inggeris.** Susun atur: satu skrin tanpa scroll panjang; hierarki konsisten (tajuk halaman lebih besar daripada tajuk panel); lebar elemen sepadan.
+- **Design:** lulus `node ~/.claude/skills/hallmark/scripts/sloplint.mjs static/index.html --genre modern-minimal --scope app` (0 FAIL/REFLEX/WARN); ikut `web-launch-checklist` (kontras, fokus, empty/error state). Uji pada 390px (fon) dan desktop selepas ubah UI.
+- **Git:** email repo-local noreply GitHub (privacy). Commit/push hanya bila user minta, atau pada tamat sesi. Jangan `push --force` / `--no-verify`.
