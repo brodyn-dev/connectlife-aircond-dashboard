@@ -37,6 +37,10 @@
 
 ## Log Round
 
+## 2026-12-19 — Tab Day (pemantauan satu hari)
+
+**Apa:** tab baru **Day** (Control | Day | Usage) untuk lihat satu hari penuh: pemilih tarikh (prev/next, "Back to today"), per unit ada baris "Now" (live, dari `/api/devices`), 6 statistik (On time, Sessions, Energy, Cost, Avg room, Avg target), graf 24 jam (suhu bilik garis penuh, suhu sasaran putus-putus, kawasan/jalur kuning = ON, garis menegak "sekarang"), dan jadual sesi ON (masa, tempoh, mod, target). **Backend:** `usage_log.day()` + route `/api/day` (bucket 5 min; jurang >150s memutuskan garis dan sesi; sesi yang melepasi tengah malam dipotong pada 00:00; suhu bilik juga ditunjuk semasa OFF, suhu sasaran hanya semasa ON). Hari ini auto-refresh 60s. Tenaga Living room guna anggaran kasar yang sama seperti tab Usage (ditanda "rough"). Refactor kecil: `tempAxis()` dikongsi dengan graf suhu Usage. **Disemak:** desktop dan 390px (tiada skrol mendatar), navigasi hari, hari tanpa data, `sloplint` bersih. **Belum diuji:** hari dengan banyak sesi (data baru ada 1–2 sesi/hari), perubahan DST (tak berkaitan di Malaysia), pemilih tarikh pada Safari/iOS. **Had:** data intra-hari bermula 2026-12-16; hari sebelum itu kosong.
+
 ## 2026-12-19 — Graf suhu bilik vs suhu sasaran
 
 **Apa:** tab Usage ada graf garis kedua di bawah carta jam: suhu bilik (garis penuh) dan suhu sasaran (putus-putus kuning), purata **semasa unit ON sahaja** (wajaran tempoh sampel), ikut hari (Month) atau bulan (Year). `summary()` kini pulangkan `avg_room`/`avg_target` per hari (null jika unit tak pernah ON); logger tak berubah (lajur `target_temp`/`room_temp` memang dah direkod). Hari tanpa data memutuskan garis, bukan disambung. Bucket dipilih ditunjuk titik lebih besar + ayat ringkasan; jadual penuh dapat lajur Room °C / Target °C. Paksi Y dibulatkan ke darjah penuh (min 6° tinggi). **Disemak:** desktop, 390px (tiada skrol mendatar), Month dan Year, `sloplint` bersih. **Had:** `room_temp` ialah sensor dalaman unit (anggaran, bukan alat terkalibrasi); purata harian menyembunyikan turun-naik dalam sehari (graf intra-hari belum ada). Commit c6d0828, sudah di-merge ke `main` dan di-push.

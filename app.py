@@ -268,6 +268,12 @@ def api_usage():
     return jsonify(usage_log.summary(days, request.args.get("month"), request.args.get("year")))
 
 
+@app.get("/api/day")
+def api_day():
+    """One day in detail (5-minute buckets, ON sessions). ?date=YYYY-MM-DD, default today."""
+    return jsonify(usage_log.day(request.args.get("date")))
+
+
 # --- Electricity tariff (for the cost estimate). The user can change the rate; it is saved in tariff.json (gitignored). ---
 TARIFF_FILE = Path(__file__).with_name("tariff.json")
 # Base TNB domestic rate, Peninsular Malaysia (RP4, from July 2025): energy 27.03 + capacity 4.55 + network 12.85 sen/kWh.

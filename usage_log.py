@@ -221,3 +221,149 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
         "today": today.isoformat(),
         "devices": devices,
     }
+
+
+BUCKET_S = 300  # day view resolution: 5 minutes (288 buckets per day)
+
+
+def day(date_str: str | None = None) -> dict:
+    """One local calendar day in detail: 5-minute buckets, ON sessions and totals per unit.
+
+    Room temperature is shown whenever the unit reports it (also while off = ambient);
+    target temperature only while the unit is ON. Same gap rule as summary(): samples
+    further apart than MAX_GAP_S are unknown time, not ON or OFF."""
+    today = dt.date.today()
+    try:
+        d = dt.date.fromisoformat(date_str) if date_str else today
+    except ValueError:
+        d = today
+    d = min(d, today)
+    start_ts = dt.datetime.combine(d, dt.time()).timestamp()
+    end_ts = dt.datetime.combine(d + dt.timedelta(days=1), dt.time()).timestamp()
+    now = time.time()
+
+    init()
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT ts, puid, name, online, power, mode, voltage, current_ma, target_temp, room_temp "
+            "FROM samples WHERE ts >= ? AND ts < ? ORDER BY puid, ts",
+            (start_ts, end_ts),
+        ).fetchall()
+        first_ever = conn.execute("SELECT MIN(ts) FROM samples").fetchone()[0]
+
+    hm = lambda ts: dt.datetime.fromtimestamp(ts).strftime("%H:%M")
+    per_dev: dict[str, dict] = {}
+
+    for row in rows:
+        ts, puid, name, online, power, mode, voltage, current_ma, target, room = row
+        dev = per_dev.setdefault(puid, {
+            "puid": puid, "name": name, "buckets": {}, "sessions": [], "cur": None,
+            "on_s": 0.0, "recorded_s": 0.0, "kwh": 0.0, "has_est": False,
+            "t_s": 0.0, "t_room": 0.0, "t_target": 0.0, "prev": None,
+        })
+        dev["name"] = name or dev["name"]
+        is_on = bool(online and power)
+
+        b = dev["buckets"].setdefault(int((ts - start_ts) // BUCKET_S), {
+            "n": 0, "on_n": 0, "room_sum": 0.0, "room_n": 0, "target_sum": 0.0, "target_n": 0, "modes": {}})
+        b["n"] += 1
+        if online and room is not None:
+            b["room_sum"] += room
+            b["room_n"] += 1
+        if is_on:
+            b["on_n"] += 1
+            b["modes"][mode] = b["modes"].get(mode, 0) + 1
+            if target is not None:
+                b["target_sum"] += target
+                b["target_n"] += 1
+
+        prev = dev["prev"]
+        if prev is not None and 0 < ts - prev[0] <= MAX_GAP_S:
+            secs = ts - prev[0]
+            dev["recorded_s"] += secs
+            if prev[1]:  # previous sample was ON: this interval counts as ON
+                dev["on_s"] += secs
+                if prev[4] and prev[5]:
+                    dev["kwh"] += (prev[4] * prev[5] / 1000.0) / 1000.0 * (secs / 3600.0)
+                    dev["has_est"] = True
+                if prev[6] is not None and prev[7] is not None:
+                    dev["t_s"] += secs
+                    dev["t_room"] += prev[7] * secs
+                    dev["t_target"] += prev[6] * secs
+                cur = dev["cur"]
+                if cur is None:
+                    cur = dev["cur"] = {"start": prev[0], "end": ts, "secs": 0.0, "modes": {}, "tsum": 0.0, "ts": 0.0}
+                cur["end"] = ts
+                cur["secs"] += secs
+                cur["modes"][prev[2]] = cur["modes"].get(prev[2], 0.0) + secs
+                if prev[6] is not None:
+                    cur["tsum"] += prev[6] * secs
+                    cur["ts"] += secs
+            else:
+                _close_session(dev)
+        else:
+            _close_session(dev)  # first sample, or a gap: any open session ends here
+        # prev tuple: (ts, is_on, mode, _, voltage, current_ma, target, room)
+        dev["prev"] = (ts, is_on, mode, None, voltage, current_ma, target, room)
+
+    devices = []
+    for dev in per_dev.values():
+        last = dev["prev"]
+        ongoing = False
+        if last is not None and d == today and 0 < now - last[0] <= MAX_GAP_S and last[1]:
+            # The interval in progress counts too, and the open session is still running.
+            secs = now - last[0]
+            dev["recorded_s"] += secs
+            dev["on_s"] += secs
+            cur = dev["cur"]
+            if cur is None:
+                cur = dev["cur"] = {"start": last[0], "end": now, "secs": 0.0, "modes": {}, "tsum": 0.0, "ts": 0.0}
+            cur["end"] = now
+            cur["secs"] += secs
+            cur["modes"][last[2]] = cur["modes"].get(last[2], 0.0) + secs
+            if last[6] is not None:
+                cur["tsum"] += last[6] * secs
+                cur["ts"] += secs
+            ongoing = True
+        _close_session(dev, ongoing=ongoing)
+
+        buckets = []
+        for i in sorted(dev["buckets"]):
+            b = dev["buckets"][i]
+            buckets.append({
+                "i": i,  # minute of day = i * 5
+                "room": round(b["room_sum"] / b["room_n"], 1) if b["room_n"] else None,
+                "target": round(b["target_sum"] / b["target_n"], 1) if b["target_n"] else None,
+                "on": b["on_n"] > 0 and b["on_n"] * 2 >= b["n"],  # mostly ON in this 5-minute slot
+                "mode": max(b["modes"], key=b["modes"].get) if b["modes"] else None,
+            })
+        sessions = [{
+            "start": hm(s["start"]), "end": hm(s["end"]), "ongoing": s.get("ongoing", False),
+            "secs": round(s["secs"]),
+            "mode": max(s["modes"], key=s["modes"].get) if s["modes"] else None,
+            "target": round(s["tsum"] / s["ts"], 1) if s["ts"] else None,
+        } for s in dev["sessions"] if s["secs"] >= 60]
+        devices.append({
+            "puid": dev["puid"], "name": dev["name"],
+            "on_s": round(dev["on_s"]), "recorded_s": round(dev["recorded_s"]),
+            "est_kwh": round(dev["kwh"], 2) if dev["has_est"] else None,
+            "avg_room": round(dev["t_room"] / dev["t_s"], 1) if dev["t_s"] else None,
+            "avg_target": round(dev["t_target"] / dev["t_s"], 1) if dev["t_s"] else None,
+            "sessions": sessions, "buckets": buckets,
+        })
+    devices.sort(key=lambda x: x["name"] or "")
+    now_dt = dt.datetime.fromtimestamp(now)
+    return {
+        "date": d.isoformat(), "today": today.isoformat(), "bucket_s": BUCKET_S,
+        "now_min": now_dt.hour * 60 + now_dt.minute if d == today else None,
+        "recording_since": dt.datetime.fromtimestamp(first_ever).isoformat(timespec="minutes") if first_ever else None,
+        "devices": devices,
+    }
+
+
+def _close_session(dev: dict, ongoing: bool = False) -> None:
+    cur = dev.get("cur")
+    if cur is not None:
+        cur["ongoing"] = ongoing
+        dev["sessions"].append(cur)
+        dev["cur"] = None

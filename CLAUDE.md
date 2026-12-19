@@ -11,7 +11,8 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 - `app.py` — Flask server. Routes: `/api/devices`, `/api/devices/<puid>/set`, `/api/devices/<puid>/timer`, `/api/options`, `/api/usage` (`?month=YYYY-MM` / `?year=YYYY` / `?days=N`), `/api/tariff` (GET/POST), plus `/`, `/manifest.webmanifest`, `/sw.js`. Mapping raw property <-> label ada di sini.
 - `cl_client.py` — background asyncio loop + 1 `ConnectLifeApi` session dikongsi (reuse token), logic timer (auto on/off **local**, bukan cloud-side), `asyncio.Lock` elak race condition.
 - `usage_log.py` — logger SQLite (`usage.db`, gitignored): sampel tiap 60s, `summary()` kira jam buka/hari, anggaran kWh. Jurang >150s tak dikira.
-- `static/index.html` — dashboard satu fail (HTML+CSS+JS): tab Control | Usage, sheet Timer/More, carta penggunaan. Gaya Delivo (gelap + aksen kuning), font Hanken Grotesk (`static/fonts/`).
+- `/api/day?date=YYYY-MM-DD` (`usage_log.day()`) — satu hari terperinci: bucket 5 minit (suhu bilik, suhu sasaran, ON), sesi ON, jumlah. Dikira server-side.
+- `static/index.html` — dashboard satu fail (HTML+CSS+JS): tab Control | Day | Usage, sheet Timer/More, carta penggunaan. Gaya Delivo (gelap + aksen kuning), font Hanken Grotesk (`static/fonts/`).
 - `static/manifest.webmanifest`, `static/sw.js`, `static/icons/` — PWA (SW hanya cache font/ikon).
 - `control.py` / `list_devices.py` — skrip CLI ringkas untuk debug, bukan interface utama.
 - `run_dashboard.bat` / `start_dashboard_silent.vbs` / `stop_dashboard.bat` — auto-start (shortcut ke `.vbs` dalam Startup folder Windows; `.vbs` kira path sendiri) dan stop/start manual.
