@@ -8,10 +8,9 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 
 ## 2. Struktur projek
 
-- `app.py` — Flask server. Routes: `/api/devices`, `/api/devices/<puid>/set`, `/api/devices/<puid>/timer`, `/api/options`, `/api/usage` (`?month=YYYY-MM` / `?year=YYYY` / `?days=N`), `/api/tariff` (GET/POST), plus `/`, `/manifest.webmanifest`, `/sw.js`. Mapping raw property <-> label ada di sini.
+- `app.py` — Flask server. Routes: `/api/devices`, `/api/devices/<puid>/set`, `/api/devices/<puid>/timer`, `/api/options`, `/api/usage` (`?month=YYYY-MM` / `?year=YYYY` / `?days=N`), `/api/day` (`?date=YYYY-MM-DD`, default hari ini), `/api/tariff` (GET/POST), plus `/`, `/manifest.webmanifest`, `/sw.js`. Mapping raw property <-> label ada di sini.
 - `cl_client.py` — background asyncio loop + 1 `ConnectLifeApi` session dikongsi (reuse token), logic timer (auto on/off **local**, bukan cloud-side), `asyncio.Lock` elak race condition.
-- `usage_log.py` — logger SQLite (`usage.db`, gitignored): sampel tiap 60s, `summary()` kira jam buka/hari, anggaran kWh. Jurang >150s tak dikira.
-- `/api/day?date=YYYY-MM-DD` (`usage_log.day()`) — satu hari terperinci: bucket 5 minit (suhu bilik, suhu sasaran, ON), sesi ON, jumlah. Dikira server-side.
+- `usage_log.py` — logger SQLite (`usage.db`, gitignored, dalam `%LOCALAPPDATA%\ConnectLife`): sampel tiap 60s; `summary()` kira jam buka, purata suhu bilik/sasaran (semasa ON) dan anggaran kWh per hari; `day()` beri satu hari terperinci (bucket 5 minit, sesi ON). Jurang >150s tak dikira. Semua dikira server-side.
 - `static/index.html` — dashboard satu fail (HTML+CSS+JS): tab Control | Usage (dalam Usage: Day | Month | Year; pautan lama `#day` dialihkan ke Usage > Day), sheet Timer/More, carta penggunaan. Gaya Delivo (gelap + aksen kuning), font Hanken Grotesk (`static/fonts/`).
 - `static/manifest.webmanifest`, `static/sw.js`, `static/icons/` — PWA (SW hanya cache font/ikon).
 - `control.py` / `list_devices.py` — skrip CLI ringkas untuk debug, bukan interface utama.
@@ -31,6 +30,8 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 - **Server kekal bind `127.0.0.1`.** Tiada login pada dashboard, jadi jangan bind `0.0.0.0`. Akses jauh hanya melalui Tailscale.
 - **Jangan run `tailscale cert` dalam folder projek** (OneDrive sync kunci peribadi).
 - **Jam timer (HH:MM) dikira server-side** (`fire_at_local`). Browser privasi spoof timezone JS ke UTC, jadi jangan kira jam mutlak di klien.
+- **Paras Usage: Year bercakap bulan, Month bercakap hari, Day bercakap jam/sesi.** Statistik, label dan jadual setiap range mesti ikut parasnya sendiri (Year: "Months used"; Month: "Days used"). Year → Month → Day boleh drill-down dan naik balik (`switchRange()`); bucket asal kekal terpilih bila naik.
+- **Tanya user dulu sebelum pilih reka bentuk navigasi/struktur UI** (tab baru, susun atur). Jangan putuskan sendiri.
 - **Jangan reka nombor.** Kadar tarif, spesifikasi unit dan anggaran kWh mesti ada sumber; tandakan anggaran sebagai anggaran ("est." / "rough").
 - **UI Inggeris.** Susun atur: satu skrin tanpa scroll panjang; hierarki konsisten (tajuk halaman lebih besar daripada tajuk panel); lebar elemen sepadan.
 - **Design:** lulus `node ~/.claude/skills/hallmark/scripts/sloplint.mjs static/index.html --genre modern-minimal --scope app` (0 FAIL/REFLEX/WARN); ikut `web-launch-checklist` (kontras, fokus, empty/error state). Uji pada 390px (fon) dan desktop selepas ubah UI.

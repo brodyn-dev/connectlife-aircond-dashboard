@@ -8,7 +8,8 @@
 - **Siap & berfungsi.** Flask dashboard di `127.0.0.1:5000`, auto-start melalui Startup folder Windows (perlu log masuk Windows). Kod dah di-push ke GitHub (`main`).
 - **Akses fon:** PWA melalui Tailscale Serve (`https://<machine>.<tailnet>.ts.net/`, tailnet sahaja). Tailscale mesti ON pada fon; PC mesti hidup dan log masuk.
 - **UI:** tab Control | Usage, teks Inggeris, gaya Delivo gelap + aksen kuning, `sloplint --scope app` bersih. Kawalan padat satu skrin (Mode, Fan, Eco/Quiet/Turbo, Timer, More).
-- **Usage:** logger SQLite (`usage.db`, tiap minit) → paparan Month/Year dengan pemilih tempoh, Energy/Cost/Rate. Rekod bermula 2026-12-16.
+- **Usage:** logger SQLite (`usage.db`, tiap minit, disimpan di `%LOCALAPPDATA%\ConnectLife`, bukan OneDrive) → range **Day | Month | Year** dengan drill-down Year → Month → Day dan pautan naik balik. Day: jam 24 jam (suhu bilik vs sasaran, masa ON, sesi, status live hari ini). Month/Year: jam buka, Energy/Cost/Rate dan graf suhu purata. Rekod bermula 2026-12-16.
+- **Dokumentasi:** README dan CLAUDE.md dikemas kini mengikut fungsi Day, drill-down dan lokasi data baru. Screenshot README masih versi lama (belum ambil semula).
 - **Anggaran kos:** kadar lalai 44.43 sen/kWh = kadar asas, **disahkan dengan bil TNB sebenar (Nov 2026)**: tenaga 27.03 + kapasiti 4.55 + rangkaian 12.85. Bil tunjuk rebat EEI −22.5 sen/kWh (berperingkat ikut kWh) menjadikan purata sebenar ±22 sen/kWh untuk rumah ini (276 kWh = RM60.55); AFA, SST 8% dan caj runcit hanya >800 kWh. Kadar user ditetapkan ke 21.9 sen dalam `tariff.json` (gitignored). Lalai repo kekal 44.43 dengan nota EEI dalam app. Boleh ubah dalam app, `tariff.json`. Living room tiada data arus → anggaran kasar daripada Office.
 
 ## Keputusan tetap
@@ -19,6 +20,9 @@
 - `index.html` dihantar `Cache-Control: no-store`; service worker hanya cache font/ikon, **bukan** `/` atau `/api`.
 - Logger: jurang >150s antara sampel tak dikira ON atau OFF; kWh = voltan × arus tanpa faktor kuasa (had atas). Living room ditanda "(rough)".
 - Kadar tarif lalai tak termasuk AFA, SST, EEI, KWTBB, caj runcit. Jangan reka kadar; sahkan dengan bil user.
+- **Data runtime (`usage.db`, `dashboard.log`) di `%LOCALAPPDATA%\ConnectLife`** (override `CONNECTLIFE_DATA_DIR`): OneDrive tak boleh sync SQLite yang terbuka (WAL/SHM terkunci). Jangan alih balik ke folder projek.
+- **Paras Usage ikut range:** Year = bulan, Month = hari, Day = jam/sesi (label, statistik dan jadual). Klik bar hanya *memilih*; navigasi turun guna butang "Open day/month →" dan pautan jadual.
+- **Tanya user dulu sebelum pilih struktur/navigasi UI** (pelajaran 2026-12-19: tab Day berasingan dibuat tanpa tanya, kemudian dipindah masuk Usage).
 - UI Inggeris; kekalkan lint Hallmark bersih. Git: email repo-local noreply; push hanya bila user minta (atau tamat sesi).
 
 ## Isu terbuka
@@ -33,9 +37,18 @@
 | Anggaran kasar Living room | Boleh meleset ±15–30%; banding hari/hari sahaja |
 | Fail kunci `tailscale cert` pernah wujud dalam folder OneDrive | Dipadam segera, tak pernah di-commit; risiko rendah |
 | Satu commit lama ada nama hos Tailscale; mesej commit lama Melayu | Dibiarkan; tulis semula sejarah lagi hanya jika user mahu |
+| `usage.db` tak lagi di-backup OneDrive | Salin berkala ke tempat selamat jika sejarah penting (data bermula 2026-12-16) |
+| Screenshot README lapuk (tiada Day, drill-down, graf suhu) | Ambil semula `docs/screenshots/` bila sempat |
+| URL tak simpan range/tarikh (refresh kembali ke Month semasa) | Boleh tambah hash `#usage/day/2026-12-17` jika mahu pautan boleh dikongsi |
+| Belum diuji: hari dengan banyak sesi ON; pemilih tarikh Day pada Safari/iOS; start sendiri selepas reboot dengan lokasi data baru | Uji bila ada peluang |
+| Purata suhu harian sembunyikan turun-naik; `room_temp` ialah sensor dalaman unit (anggaran) | Had diketahui, dinyatakan dalam README dan app |
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-19 — Tamat sesi: data keluar OneDrive, graf suhu, Day, drill-down
+
+**Ringkasan sesi (semua sudah di-merge ke `main` dan di-push):** (1) amaran OneDrive "file in use" diselesaikan dengan alih `usage.db`/`dashboard.log` ke `%LOCALAPPDATA%\ConnectLife`; (2) graf suhu bilik vs sasaran dalam Usage; (3) paparan Day (kini range dalam Usage); (4) drill-down Year → Month → Day dengan pautan naik; (5) statistik Year dibetulkan ke paras bulan. **Kemas kini dokumentasi:** CLAUDE.md (route `/api/day`, lokasi data, dua peraturan baru), README (fungsi, lokasi data, route, had suhu), PROGRESS (status, keputusan tetap, isu terbuka). **Pelajaran:** semak semua teks paras-hari bila tukar paras range; tanya dulu sebelum pilih struktur navigasi. **Seterusnya (jika mahu):** ambil semula screenshot README; hash URL untuk range/tarikh; uji pada Safari/iOS.
 
 ## 2026-12-19 — Drill-down Year → Month → Day
 
@@ -45,7 +58,7 @@
 
 **Kenapa:** user mahu Day sebagai pilihan di sebelah Month dan Year, bukan tab berasingan (lebih konsisten; sepatutnya ditanya dulu). **Buat:** tab atas kembali Control | Usage; dalam Usage ada butang range **Day | Month | Year**. Day guna slot `#period` (pemilih tarikh) dan `#usage-body` (panel per unit) yang sama dengan Month/Year; `renderUsage`/`renderPeriod`/`loadUsage` menghantar ke logik Day bila `usageRange === "day"`. Section/tab Day lama dan CSS/id `#day-nav`/`#day-body` dibuang. Pautan lama `#day[/n]` dialihkan ke `#usage[/n]` dengan range Day (`readHash`). Backend `/api/day` tak berubah. Tarikh Day yang dipilih kekal bila tukar range dan kembali. **Disemak:** Day/Month/Year saling bertukar, langkah hari, "Back to today", pautan lama `#day/1`, tukar unit, 390px dan 1280px (dua lajur), `sloplint` bersih, tiada ralat JS (ralat service worker dalam pane memang sedia ada).
 
-## 2026-12-19 — Tab Day (pemantauan satu hari)
+## 2026-12-19 — Tab Day (pemantauan satu hari; tab berasingan ini digantikan oleh entri "Day dipindah masuk tab Usage")
 
 **Apa:** tab baru **Day** (Control | Day | Usage) untuk lihat satu hari penuh: pemilih tarikh (prev/next, "Back to today"), per unit ada baris "Now" (live, dari `/api/devices`), 6 statistik (On time, Sessions, Energy, Cost, Avg room, Avg target), graf 24 jam (suhu bilik garis penuh, suhu sasaran putus-putus, kawasan/jalur kuning = ON, garis menegak "sekarang"), dan jadual sesi ON (masa, tempoh, mod, target). **Backend:** `usage_log.day()` + route `/api/day` (bucket 5 min; jurang >150s memutuskan garis dan sesi; sesi yang melepasi tengah malam dipotong pada 00:00; suhu bilik juga ditunjuk semasa OFF, suhu sasaran hanya semasa ON). Hari ini auto-refresh 60s. Tenaga Living room guna anggaran kasar yang sama seperti tab Usage (ditanda "rough"). Refactor kecil: `tempAxis()` dikongsi dengan graf suhu Usage. **Disemak:** desktop dan 390px (tiada skrol mendatar), navigasi hari, hari tanpa data, `sloplint` bersih. **Belum diuji:** hari dengan banyak sesi (data baru ada 1–2 sesi/hari), perubahan DST (tak berkaitan di Malaysia), pemilih tarikh pada Safari/iOS. **Had:** data intra-hari bermula 2026-12-16; hari sebelum itu kosong.
 
@@ -55,7 +68,7 @@
 
 ## 2026-12-19 — Data runtime dialih keluar dari OneDrive
 
-**Apa:** OneDrive komplen "This file is in use" untuk `usage.db-shm` kerana dashboard tulis ke SQLite setiap minit (WAL/SHM sentiasa terkunci). **Buat:** `usage_log.py` kini guna `%LOCALAPPDATA%\ConnectLife\usage.db` (override: env `CONNECTLIFE_DATA_DIR`); `run_dashboard.bat` hala `dashboard.log` ke folder sama. DB lama di-checkpoint, disalin (3878 baris, integrity_check ok), fail lama dipadam dari folder projek, dashboard di-restart dan `/api/usage` balas 200. Kod/venv/`.env` kekal dalam OneDrive. **Nota:** data baru TIDAK lagi di-sync/backup oleh OneDrive; buat salinan berkala jika perlu. Branch `fix/data-outside-onedrive` (commit c06e015), belum push/merge ke `main`.
+**Apa:** OneDrive komplen "This file is in use" untuk `usage.db-shm` kerana dashboard tulis ke SQLite setiap minit (WAL/SHM sentiasa terkunci). **Buat:** `usage_log.py` kini guna `%LOCALAPPDATA%\ConnectLife\usage.db` (override: env `CONNECTLIFE_DATA_DIR`); `run_dashboard.bat` hala `dashboard.log` ke folder sama. DB lama di-checkpoint, disalin (3878 baris, integrity_check ok), fail lama dipadam dari folder projek, dashboard di-restart dan `/api/usage` balas 200. Kod/venv/`.env` kekal dalam OneDrive. **Nota:** data baru TIDAK lagi di-sync/backup oleh OneDrive; buat salinan berkala jika perlu. Commit c06e015, sudah di-merge ke `main` dan di-push.
 
 ## 2026-12-16 — Paksi Y pada carta penggunaan
 

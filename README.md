@@ -12,7 +12,7 @@ A small local web app to monitor, control and log usage of Hisense air condition
 
 - **Control** each unit: power, target temperature, mode, fan speed, Eco, Quiet, Turbo, swing, sleep and more, mapped from the unit's own properties.
 - **Timer** to turn a unit on or off after a delay or at a clock time. Timers run in this app, not in the cloud, so the PC must stay on.
-- **Usage log**: the status of every unit is sampled once a minute into a local SQLite file. Browse hours on per day (pick a month) or per month (pick a year).
+- **Usage log**: the status of every unit is sampled once a minute into a local SQLite file. Browse a single **day** (5-minute detail: room versus target temperature, when the unit was on, and each on-session), a **month** (hours on per day) or a **year** (hours on per month), and drill down from year to month to day. Each level also charts the average room and target temperature while the unit was on.
 - **Energy and cost estimates**, clearly labelled as estimates. Units that report voltage and current get an upper-bound kWh figure; a unit that reports none gets a rough figure scaled from the other unit's nameplate power. The electricity rate is editable.
 - **Phone friendly**: a PWA you can add to the home screen, reachable from your phone over [Tailscale](https://tailscale.com) without opening any port to the internet.
 - Dark UI with a single accent colour, one screen per task, keyboard and touch friendly.
@@ -38,7 +38,7 @@ Open <http://127.0.0.1:5000>.
 
 ### Run in the background and on login
 
-`run_dashboard.bat` starts the app without a console window and appends output to `dashboard.log`. `start_dashboard_silent.vbs` launches that bat silently. Put a **shortcut** to the `.vbs` in your Startup folder (`Win+R`, then `shell:startup`) to start the dashboard when you log in. `stop_dashboard.bat` stops it.
+`run_dashboard.bat` starts the app without a console window and appends output to `dashboard.log` in `%LOCALAPPDATA%\ConnectLife`. `start_dashboard_silent.vbs` launches that bat silently. Put a **shortcut** to the `.vbs` in your Startup folder (`Win+R`, then `shell:startup`) to start the dashboard when you log in. `stop_dashboard.bat` stops it.
 
 ### Use it from your phone
 
@@ -61,24 +61,24 @@ The PC must be on and logged in for the phone to reach it.
 ```
 browser / phone  ->  Flask app (127.0.0.1:5000)  ->  ConnectLife cloud  ->  air conditioner
                           |
-                          +-- usage.db (SQLite, one sample per minute)
+                          +-- usage.db (SQLite, one sample per minute, in %LOCALAPPDATA%\ConnectLife)
 ```
 
 | File | Role |
 |---|---|
 | `app.py` | Flask routes and the mapping between raw device properties and readable controls |
 | `cl_client.py` | One shared, locked ConnectLife session on a background event loop, plus the local timers |
-| `usage_log.py` | Sampler and summaries: hours on per day, estimated kWh |
+| `usage_log.py` | Sampler and summaries: hours on and average temperatures per day, estimated kWh, and the 5-minute detail of a single day |
 | `static/index.html` | The whole front end (HTML, CSS, JS) |
 | `static/sw.js`, `static/manifest.webmanifest` | PWA shell. The service worker caches only fonts and icons, never live status |
 | `control.py`, `list_devices.py` | Small command-line helpers for debugging |
 
-API routes: `GET /api/devices`, `POST /api/devices/<puid>/set`, `POST /api/devices/<puid>/timer`, `GET /api/options`, `GET /api/usage` (`?month=YYYY-MM`, `?year=YYYY` or `?days=N`), `GET` and `POST /api/tariff`.
+API routes: `GET /api/devices`, `POST /api/devices/<puid>/set`, `POST /api/devices/<puid>/timer`, `GET /api/options`, `GET /api/usage` (`?month=YYYY-MM`, `?year=YYYY` or `?days=N`), `GET /api/day` (`?date=YYYY-MM-DD`, default today), `GET` and `POST /api/tariff`.
 
 ## Security notes
 
 - The server binds to `127.0.0.1` only and has **no login**. Do not change it to `0.0.0.0`. For remote access use a private network such as Tailscale.
-- Credentials live only in `.env`, which is gitignored. `usage.db` and `tariff.json` are local data and also gitignored.
+- Credentials live only in `.env`, which is gitignored. `usage.db` and `tariff.json` are local data and also gitignored. The database lives in `%LOCALAPPDATA%\ConnectLife` (override with the `CONNECTLIFE_DATA_DIR` environment variable) rather than in the project folder: a cloud-sync client such as OneDrive cannot sync a SQLite file that is open, so keep it out of synced folders and back it up yourself if you care about the history.
 - Do not run `tailscale cert` inside a cloud-synced project folder: it writes a private key next to the code.
 
 ## Limitations
@@ -86,6 +86,7 @@ API routes: `GET /api/devices`, `POST /api/devices/<puid>/set`, `POST /api/devic
 - The ConnectLife API is unofficial and may change or be blocked without notice.
 - Usage is recorded only while the app is running and the unit is online. Time when the PC is off is shown as no data, never as off.
 - Sampling is once a minute, so an on and off inside one minute can be missed.
+- Room temperature is the unit's own built-in sensor, not a calibrated thermometer. Temperature averages cover only the time the unit was on; the day view also shows the room temperature while it is off.
 - Energy figures are estimates, not meter readings: voltage times current without a power factor is an upper bound, and the rough figure for a unit with no electrical data can be off by a wide margin. Use them to compare days, not to check a bill.
 - Timers stop if the PC sleeps or the app is closed.
 
