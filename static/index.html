@@ -354,8 +354,8 @@
   </section>
   <section id="view-usage" class="view" aria-label="Usage" hidden>
     <div class="seg range" role="group" aria-label="Range">
-      <button type="button" data-action="set-range" data-range="day" aria-pressed="false">Day</button>
-      <button type="button" data-action="set-range" data-range="month" aria-pressed="true">Month</button>
+      <button type="button" data-action="set-range" data-range="day" aria-pressed="true">Day</button>
+      <button type="button" data-action="set-range" data-range="month" aria-pressed="false">Month</button>
       <button type="button" data-action="set-range" data-range="year" aria-pressed="false">Year</button>
     </div>
     <div class="period" id="period"></div>
@@ -398,7 +398,7 @@ let usageError = null;
 let view = "control";       // dari hash: #control | #usage  (+ /<indeks unit>)
 let selDev = 0;
 const selDays = {};          // "puid|julat" -> kunci bar dipilih
-let usageRange = "month";
+let usageRange = "day";     // Usage opens on Day (today); Month and Year are one tap away
 let usageMeta = null;       // { today, recording_since } dari respons terakhir
 let usageTableOpen = false;
 let sheetState = null;      // { type: "timer" | "adv", index }

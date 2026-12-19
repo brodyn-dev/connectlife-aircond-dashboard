@@ -45,6 +45,10 @@
 
 ## Log Round
 
+## 2026-12-19 — Usage dibuka pada Day (default)
+
+**Kenapa:** user mahu tab Usage terus tunjuk Day (hari ini), bukan Month. **Buat:** `usageRange` lalai `"day"` dan butang Day `aria-pressed="true"` dalam HTML. Month dan Year tinggal satu ketukan. **Disemak:** muat segar `#usage`, mula dari `#control` lalu tekan tab Usage, tukar Day → Month → Year → Day, `sloplint` bersih. Hanya muat halaman pertama yang lalai ke Day; pilihan range dalam sesi yang sama kekal.
+
 ## 2026-12-19 — Screenshot README diambil semula (data janaan)
 
 **Kenapa data janaan:** screenshot Usage/Day dengan data sebenar mendedahkan jam dan waktu aircond ON (tabiat rumah) dalam repo PUBLIC; `usage.db` memang ditanda jangan commit. **Cara:** salinan app pada port 5001 dalam folder sementara (di luar projek) dengan `usage.db` janaan (`CONNECTLIFE_DATA_DIR`, 19 hari corak kerja/malam, rawak tetap), tanpa logger; kelayakan dibaca dari `.env` dalam proses sahaja; Edge headless + DevTools protocol (tiada pakej dipasang). Dashboard sebenar (port 5000) tak disentuh. **Hasil:** `control-desktop.png` (keadaan sebenar; kedua-dua unit OFF masa itu, tiada aircond dihidupkan untuk gambar), `day-desktop.png` (baru), `usage-desktop.png` (Month, kini dengan graf suhu dan "Open day →"). README: jadual tiga lajur + nota "generated sample data". Skrip janaan tidak disimpan dalam repo; ulang dengan mengikut kaedah di atas jika UI berubah banyak.
