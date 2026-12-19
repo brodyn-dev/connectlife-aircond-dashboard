@@ -18,7 +18,7 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 - `.env` (gitignored) — credential ConnectLife (kata laluan native, BUKAN Google SSO). `tariff.json`, `usage.db` — data pengguna, gitignored.
 - `docs/PROGRESS-ARCHIVE.md` — entri PROGRESS lama (2026-11-26).
 
-**Run manual:** `venv\Scripts\python.exe app.py`, buka `http://localhost:5000`. Log: `dashboard.log`. Selepas ubah `app.py`/`usage_log.py`, restart (hentikan `pythonw` yang jalankan `app.py`, jalankan `start_dashboard_silent.vbs`). `index.html` dihantar tanpa cache, tak perlu restart.
+**Run manual:** `venv\Scripts\python.exe app.py`, buka `http://localhost:5000`. **Data runtime (`usage.db`, `dashboard.log`) duduk di `%LOCALAPPDATA%\ConnectLife\`, BUKAN dalam folder projek** (OneDrive tak boleh sync SQLite yang terbuka). Override dengan env `CONNECTLIFE_DATA_DIR`. Selepas ubah `app.py`/`usage_log.py`, restart (hentikan `pythonw` yang jalankan `app.py`, jalankan `start_dashboard_silent.vbs`). `index.html` dihantar tanpa cache, tak perlu restart.
 
 **Akses fon:** PWA melalui Tailscale Serve (`tailscale serve --bg 5000`), tailnet sahaja.
 

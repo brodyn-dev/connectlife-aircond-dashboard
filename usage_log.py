@@ -10,13 +10,28 @@ so a sleeping or powered-off PC never invents usage hours.
 """
 
 import datetime as dt
+import os
 import sqlite3
 import sys
 import threading
 import time
 from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("usage.db")
+
+def _data_dir() -> Path:
+    """Keep the live database out of synced folders (OneDrive cannot sync a
+    SQLite file that is open: the -wal/-shm files stay locked).
+
+    Override with CONNECTLIFE_DATA_DIR; otherwise %LOCALAPPDATA%\\ConnectLife on
+    Windows, or the project folder elsewhere."""
+    override = os.environ.get("CONNECTLIFE_DATA_DIR")
+    local = os.environ.get("LOCALAPPDATA")
+    base = Path(override) if override else (Path(local) / "ConnectLife" if local else Path(__file__).parent)
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+DB_PATH = _data_dir() / "usage.db"
 INTERVAL_S = 60
 MAX_GAP_S = 150  # >2.5 intervals = a gap (PC off / dashboard not running)
 

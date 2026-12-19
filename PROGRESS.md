@@ -37,6 +37,10 @@
 
 ## Log Round
 
+## 2026-12-19 — Data runtime dialih keluar dari OneDrive
+
+**Apa:** OneDrive komplen "This file is in use" untuk `usage.db-shm` kerana dashboard tulis ke SQLite setiap minit (WAL/SHM sentiasa terkunci). **Buat:** `usage_log.py` kini guna `%LOCALAPPDATA%\ConnectLife\usage.db` (override: env `CONNECTLIFE_DATA_DIR`); `run_dashboard.bat` hala `dashboard.log` ke folder sama. DB lama di-checkpoint, disalin (3878 baris, integrity_check ok), fail lama dipadam dari folder projek, dashboard di-restart dan `/api/usage` balas 200. Kod/venv/`.env` kekal dalam OneDrive. **Nota:** data baru TIDAK lagi di-sync/backup oleh OneDrive; buat salinan berkala jika perlu. Branch `fix/data-outside-onedrive`, belum commit.
+
 ## 2026-12-16 — Paksi Y pada carta penggunaan
 
 **Apa:** carta ada paksi Y tetap di kiri (jam: atas, tengah, 0) sejajar dengan dua garis grid; teks "Max ..." di atas kanan dibuang. Paksi dibulatkan ke jam genap (`Math.ceil(max / 7200) * 7200`) supaya garis tengah pun nombor bulat (Month minimum 4h, Year minimum 40h). **Kesan sampingan dibetulkan:** paksi makan ruang sehingga 31 lajur hari dan 12 bulan tergolek ke tepi pada fon 375px. Lebar lajur hari dipisahkan daripada lebar label (`contain: inline-size`, `flex-basis: 6px`), jurang Year 2px (skala 4px linter). Disemak pada 375px dan desktop: tiada skrol mendatar untuk Month dan Year, lint bersih.
