@@ -140,7 +140,7 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
     init()
     with _conn() as conn:
         rows = conn.execute(
-            "SELECT ts, puid, name, online, power, mode, voltage, current_ma "
+            "SELECT ts, puid, name, online, power, mode, voltage, current_ma, target_temp, room_temp "
             "FROM samples WHERE ts >= ? AND ts < ? ORDER BY puid, ts",
             (since_ts, last_ts),
         ).fetchall()
@@ -151,13 +151,14 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
 
     def acc(puid: str, name: str) -> dict:
         dev = per_dev.setdefault(puid, {"puid": puid, "name": name, "days": {
-            k: {"date": k, "on_s": 0.0, "recorded_s": 0.0, "est_kwh": 0.0, "has_est": False, "modes": {}}
+            k: {"date": k, "on_s": 0.0, "recorded_s": 0.0, "est_kwh": 0.0, "has_est": False, "modes": {},
+                  "temp_s": 0.0, "target_sum": 0.0, "room_sum": 0.0}
             for k in date_keys}})
         dev["name"] = name or dev["name"]
         return dev
 
     def add_interval(dev: dict, a: tuple, t0: float, t1: float) -> None:
-        _, _, _, online, power, mode, voltage, current_ma = a
+        _, _, _, online, power, mode, voltage, current_ma, target_temp, room_temp = a
         for day, secs in _split_by_day(t0, t1):
             d = dev["days"].get(day)
             if d is None:
@@ -166,6 +167,11 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
             if online and power:
                 d["on_s"] += secs
                 d["modes"][mode] = d["modes"].get(mode, 0.0) + secs
+                if target_temp is not None and room_temp is not None:
+                    # Temperatures are averaged over ON time only, weighted by interval length.
+                    d["temp_s"] += secs
+                    d["target_sum"] += target_temp * secs
+                    d["room_sum"] += room_temp * secs
                 if voltage and current_ma:
                     # kVA*jam: voltan x arus, TANPA faktor kuasa => anggaran atas-had, bukan bacaan meter.
                     d["est_kwh"] += (voltage * current_ma / 1000.0) / 1000.0 * (secs / 3600.0)
@@ -195,6 +201,8 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
                 "recorded_s": round(d["recorded_s"]),
                 "est_kwh": round(d["est_kwh"], 2) if d["has_est"] else None,
                 "top_mode": top_mode,
+                "avg_target": round(d["target_sum"] / d["temp_s"], 1) if d["temp_s"] else None,
+                "avg_room": round(d["room_sum"] / d["temp_s"], 1) if d["temp_s"] else None,
             })
         devices.append({
             "puid": dev["puid"],

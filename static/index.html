@@ -249,6 +249,25 @@
   .chart .col[aria-pressed="true"] .lbl { color: var(--text); font-weight: 600; }
   .chart .lbl { padding-top: 0.35rem; font-variant-numeric: tabular-nums; }
   .chart-detail { margin-top: 0.9rem; min-height: 2.6em; font-size: 0.95rem; line-height: 1.4; }
+  /* Temperature line chart: same column grid as the bar chart above, y axis in °C */
+  .temp-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .temp-section .chart-detail { min-height: 1.4em; }
+  .tarea {
+    position: relative; height: 140px;
+    background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 100% 50%;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .tarea svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .tarea path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+  .tarea .t-room { stroke: var(--text); stroke-width: 2px; }
+  .tarea .t-target { stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 5 4; }
+  .tarea .t-dots-room { stroke: var(--text); stroke-width: 5px; }
+  .tarea .t-dots-target { stroke: var(--accent); stroke-width: 5px; }
+  .tarea .t-sel { stroke-width: 9px; }
+  .tlabels { pointer-events: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-bottom: 0.5rem; font-size: var(--label); color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .temp-empty { margin: 0.5rem 0; font-size: 0.875rem; color: var(--muted); }
   .chart-note { margin-top: 0.75rem; font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
   .usage-panel details.raw { margin-top: 1rem; }
   .table-wrap { overflow-x: auto; }
@@ -685,8 +704,13 @@ function bucketsFor(dev) {
     const modes = {};
     for (const d of list) if (d.top_mode) modes[d.top_mode] = (modes[d.top_mode] || 0) + d.on_s;
     const ests = list.filter((d) => d.est_kwh !== null);
+    // Average temperatures over days that have them, weighted by hours on (null if the unit was never on).
+    const tl = list.filter((d) => d.avg_room != null && d.avg_target != null && d.on_s > 0);
+    const tw = tl.reduce((a, d) => a + d.on_s, 0);
     return {
       key, label, recorded_s: rec,
+      avg_room: tw ? tl.reduce((a, d) => a + d.avg_room * d.on_s, 0) / tw : null,
+      avg_target: tw ? tl.reduce((a, d) => a + d.avg_target * d.on_s, 0) / tw : null,
       on_s: list.reduce((a, d) => a + d.on_s, 0),
       used: list.filter((d) => d.on_s >= 60).length,
       span: list.length,
@@ -785,6 +809,54 @@ function usagePanel(dev, active) {
     detail = `<b>${bucketName(sel)}</b>: on for <b>${fmtDur(sel.on_s)}</b>${over}${mode ? `, mostly ${esc(mode)}` : ""}, recorded ${fmtDur(sel.recorded_s)}${sel.est_kwh !== null ? `, ${rough !== null ? "roughly" : "about"} ${sel.est_kwh.toFixed(2)} kWh (${rm(sel.est_kwh)})` : ""}.`;
   }
 
+  const fmtT = (v) => (v === null ? "—" : v.toFixed(1));
+  let tempChart;
+  {
+    const temps = buckets.flatMap((b) => [b.avg_room, b.avg_target]).filter((v) => v !== null);
+    if (!temps.length) {
+      tempChart = `<p class="temp-empty">No temperature data for this ${usageRange === "year" ? "year" : "month"}: the unit was not on, or nothing was recorded.</p>`;
+    } else {
+      // Y range: whole degrees with 1° padding, at least 6° tall and an even height so the middle gridline is a whole degree.
+      let lo = Math.floor(Math.min(...temps)) - 1;
+      let hi = Math.ceil(Math.max(...temps)) + 1;
+      if (hi - lo < 6) { const extra = 6 - (hi - lo); lo -= Math.floor(extra / 2); hi += Math.ceil(extra / 2); }
+      if ((hi - lo) % 2) hi += 1;
+      const X = (i) => (i + 0.5) * 10;
+      const Y = (v) => 100 - ((v - lo) / (hi - lo)) * 100;
+      const line = (key) => {
+        let d = ""; let pen = false;   // a day without data breaks the line instead of joining across the gap
+        buckets.forEach((b, i) => {
+          if (b[key] === null) { pen = false; return; }
+          d += `${pen ? "L" : "M"}${X(i).toFixed(1)} ${Y(b[key]).toFixed(1)} `; pen = true;
+        });
+        return d.trim();
+      };
+      // Dots = zero-length segments with round caps (a circle would be squashed by the stretched viewBox).
+      const dots = (key, only) => buckets.map((b, i) => (b[key] === null || (only !== undefined && (b.key === sel.key) !== only) ? "" : `M${X(i).toFixed(1)} ${Y(b[key]).toFixed(1)}h0`)).join("");
+      const axisT = (v) => `${v}°`;
+      const n = buckets.length;
+      const label = `${usageRange === "month" ? monthLabel(pickedMonth()) : pickedYear()}: average room and target temperature while on`;
+      tempChart = `
+        <p class="legend" aria-hidden="true">
+          <span><svg width="22" height="8" viewBox="0 0 22 8"><line x1="1" y1="4" x2="21" y2="4" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/></svg>Room</span>
+          <span><svg width="22" height="8" viewBox="0 0 22 8"><line x1="1" y1="4" x2="21" y2="4" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 4"/></svg>Target</span></p>
+        <div class="chart-wrap">
+          <div class="y-axis" aria-hidden="true"><span style="top:0">${axisT(hi)}</span><span style="top:50%">${axisT((hi + lo) / 2)}</span><span style="top:100%">${axisT(lo)}</span></div>
+          <div class="chart-scroll" style="overflow:visible"><div class="tarea">
+            <svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" role="img" aria-label="${label}. Values are listed in the full table.">
+              <path class="t-target" d="${line("avg_target")}"/><path class="t-room" d="${line("avg_room")}"/>
+              <path class="t-dots-target" d="${dots("avg_target", false)}"/><path class="t-dots-room" d="${dots("avg_room", false)}"/>
+              <path class="t-dots-target t-sel" d="${dots("avg_target", true)}"/><path class="t-dots-room t-sel" d="${dots("avg_room", true)}"/>
+            </svg></div>
+            <div class="chart ${usageRange} tlabels" aria-hidden="true">${buckets.map((b) => `<span class="col"><span class="lbl">${b.label}</span></span>`).join("")}</div>
+          </div>
+        </div>`;
+    }
+  }
+  const tempDetail = sel.avg_room !== null
+    ? `<b>${bucketName(sel)}</b>: while on, room averaged <b>${fmtT(sel.avg_room)}°C</b> and target <b>${fmtT(sel.avg_target)}°C</b>.`
+    : sel.future || sel.recorded_s === 0 ? "" : `<b>${bucketName(sel)}</b>: the unit was not on, so no temperature to show.`;
+
   const stats = [["Total on", fmtDur(total)], ["Days used", String(used)], ["Avg per used day", fmtDur(avg)]];
   {
     // Always 6 cells so both units line up; a unit without current data shows n/a (not 0).
@@ -797,6 +869,8 @@ function usagePanel(dev, active) {
       <td>${b.key === todayKey ? (usageRange === "year" ? "This month" : "Today") : bucketName(b)}</td>
       <td class="num">${b.recorded_s === 0 ? "—" : fmtDur(b.on_s)}</td>
       <td class="dim">${b.on_s ? esc(OPTION_LABELS.mode[b.top_mode] || b.top_mode || "—") : "—"}</td>
+      <td class="num dim">${fmtT(b.avg_room)}</td>
+      <td class="num dim">${fmtT(b.avg_target)}</td>
       <td class="num dim">${b.recorded_s === 0 ? "no data" : fmtDur(b.recorded_s)}</td>
       ${hasEst ? `<td class="num dim">${b.est_kwh === null ? "—" : b.est_kwh.toFixed(2)}</td>` : ""}</tr>`).join("");
 
@@ -812,11 +886,16 @@ function usagePanel(dev, active) {
         <div class="chart-scroll"><div class="chart ${usageRange}" role="group" aria-label="${heading}">${cols}</div></div>
       </div>
       <p class="chart-detail" aria-live="polite">${detail}</p>
-      <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}.${rough !== null ? " This unit reports no electrical data, so its energy is a rough guess: the other unit's average energy per hour on, scaled by the rated input power on the nameplates (both 1HP inverter). Treat it as indicative only." : hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p>
+      <div class="temp-section">
+        <div class="chart-head"><span>${usageRange === "month" ? `Temperature while on, ${monthLabel(pickedMonth())}` : `Temperature while on, ${pickedYear()}`}</span></div>
+        ${tempChart}
+        <p class="chart-detail" aria-live="polite">${tempDetail}</p>
+      </div>
+      <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}. Temperatures are the unit's own readings (room = its built-in sensor) averaged over the time it was on, so a ${unit} without a point means the unit was off.${rough !== null ? " This unit reports no electrical data, so its energy is a rough guess: the other unit's average energy per hour on, scaled by the rated input power on the nameplates (both 1HP inverter). Treat it as indicative only." : hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p>
       <details class="raw" data-panel="usage-table" ${usageTableOpen ? "open" : ""}>
         <summary>Full table</summary>
         <div class="table-wrap"><table class="usage-table">
-          <thead><tr><th scope="col">${usageRange === "year" ? "Month" : "Date"}</th><th scope="col" class="num">Hours on</th><th scope="col">Main mode</th><th scope="col" class="num">Recorded</th>${hasEst ? '<th scope="col" class="num">kWh (estimate)</th>' : ""}</tr></thead>
+          <thead><tr><th scope="col">${usageRange === "year" ? "Month" : "Date"}</th><th scope="col" class="num">Hours on</th><th scope="col">Main mode</th><th scope="col" class="num">Room °C</th><th scope="col" class="num">Target °C</th><th scope="col" class="num">Recorded</th>${hasEst ? '<th scope="col" class="num">kWh (estimate)</th>' : ""}</tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
       </details>

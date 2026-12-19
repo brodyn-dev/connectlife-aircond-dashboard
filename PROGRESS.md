@@ -37,6 +37,10 @@
 
 ## Log Round
 
+## 2026-12-19 — Graf suhu bilik vs suhu sasaran
+
+**Apa:** tab Usage ada graf garis kedua di bawah carta jam: suhu bilik (garis penuh) dan suhu sasaran (putus-putus kuning), purata **semasa unit ON sahaja** (wajaran tempoh sampel), ikut hari (Month) atau bulan (Year). `summary()` kini pulangkan `avg_room`/`avg_target` per hari (null jika unit tak pernah ON); logger tak berubah (lajur `target_temp`/`room_temp` memang dah direkod). Hari tanpa data memutuskan garis, bukan disambung. Bucket dipilih ditunjuk titik lebih besar + ayat ringkasan; jadual penuh dapat lajur Room °C / Target °C. Paksi Y dibulatkan ke darjah penuh (min 6° tinggi). **Disemak:** desktop, 390px (tiada skrol mendatar), Month dan Year, `sloplint` bersih. **Had:** `room_temp` ialah sensor dalaman unit (anggaran, bukan alat terkalibrasi); purata harian menyembunyikan turun-naik dalam sehari (graf intra-hari belum ada). Branch `feat/temperature-chart`, belum commit.
+
 ## 2026-12-19 — Data runtime dialih keluar dari OneDrive
 
 **Apa:** OneDrive komplen "This file is in use" untuk `usage.db-shm` kerana dashboard tulis ke SQLite setiap minit (WAL/SHM sentiasa terkunci). **Buat:** `usage_log.py` kini guna `%LOCALAPPDATA%\ConnectLife\usage.db` (override: env `CONNECTLIFE_DATA_DIR`); `run_dashboard.bat` hala `dashboard.log` ke folder sama. DB lama di-checkpoint, disalin (3878 baris, integrity_check ok), fail lama dipadam dari folder projek, dashboard di-restart dan `/api/usage` balas 200. Kod/venv/`.env` kekal dalam OneDrive. **Nota:** data baru TIDAK lagi di-sync/backup oleh OneDrive; buat salinan berkala jika perlu. Branch `fix/data-outside-onedrive` (commit c06e015), belum push/merge ke `main`.
