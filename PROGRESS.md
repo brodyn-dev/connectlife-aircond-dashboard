@@ -39,7 +39,7 @@
 
 ## 2026-12-19 — Data runtime dialih keluar dari OneDrive
 
-**Apa:** OneDrive komplen "This file is in use" untuk `usage.db-shm` kerana dashboard tulis ke SQLite setiap minit (WAL/SHM sentiasa terkunci). **Buat:** `usage_log.py` kini guna `%LOCALAPPDATA%\ConnectLife\usage.db` (override: env `CONNECTLIFE_DATA_DIR`); `run_dashboard.bat` hala `dashboard.log` ke folder sama. DB lama di-checkpoint, disalin (3878 baris, integrity_check ok), fail lama dipadam dari folder projek, dashboard di-restart dan `/api/usage` balas 200. Kod/venv/`.env` kekal dalam OneDrive. **Nota:** data baru TIDAK lagi di-sync/backup oleh OneDrive; buat salinan berkala jika perlu. Branch `fix/data-outside-onedrive`, belum commit.
+**Apa:** OneDrive komplen "This file is in use" untuk `usage.db-shm` kerana dashboard tulis ke SQLite setiap minit (WAL/SHM sentiasa terkunci). **Buat:** `usage_log.py` kini guna `%LOCALAPPDATA%\ConnectLife\usage.db` (override: env `CONNECTLIFE_DATA_DIR`); `run_dashboard.bat` hala `dashboard.log` ke folder sama. DB lama di-checkpoint, disalin (3878 baris, integrity_check ok), fail lama dipadam dari folder projek, dashboard di-restart dan `/api/usage` balas 200. Kod/venv/`.env` kekal dalam OneDrive. **Nota:** data baru TIDAK lagi di-sync/backup oleh OneDrive; buat salinan berkala jika perlu. Branch `fix/data-outside-onedrive` (commit c06e015), belum push/merge ke `main`.
 
 ## 2026-12-16 — Paksi Y pada carta penggunaan
 
