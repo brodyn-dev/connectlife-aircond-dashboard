@@ -2,9 +2,11 @@
 
 A small local web app to monitor, control and log usage of Hisense air conditioners that use the ConnectLife app. It runs on your own PC, works on a phone as an installable app, and keeps a daily record of how long each unit was on.
 
-| Control | Usage |
-|---|---|
-| ![Control tab: two units with temperature, mode, fan speed, Eco, Quiet, Turbo, Timer](docs/screenshots/control-desktop.png) | ![Usage tab: hours on per day for the month, with estimated energy and cost](docs/screenshots/usage-desktop.png) |
+| Control | Usage: Day | Usage: Month |
+|---|---|---|
+| ![Control tab: two units with temperature, mode, fan speed, Eco, Quiet, Turbo, Timer](docs/screenshots/control-desktop.png) | ![Usage tab, Day range: room and target temperature over 24 hours, when the unit was on, and its on-sessions](docs/screenshots/day-desktop.png) | ![Usage tab, Month range: hours on per day with estimated energy and cost, and the average room and target temperature](docs/screenshots/usage-desktop.png) |
+
+The Control screenshot shows live device state. The Day and Month screenshots use **generated sample data**, not real usage. (Real usage stays on your own machine.)
 
 > **Unofficial.** This project is not affiliated with or endorsed by Hisense or ConnectLife. It talks to the ConnectLife cloud through the community library [`connectlife`](https://github.com/oyvindwe/connectlife), which is reverse-engineered and can stop working at any time.
 

@@ -9,7 +9,7 @@
 - **Akses fon:** PWA melalui Tailscale Serve (`https://<machine>.<tailnet>.ts.net/`, tailnet sahaja). Tailscale mesti ON pada fon; PC mesti hidup dan log masuk.
 - **UI:** tab Control | Usage, teks Inggeris, gaya Delivo gelap + aksen kuning, `sloplint --scope app` bersih. Kawalan padat satu skrin (Mode, Fan, Eco/Quiet/Turbo, Timer, More).
 - **Usage:** logger SQLite (`usage.db`, tiap minit, disimpan di `%LOCALAPPDATA%\ConnectLife`, bukan OneDrive) → range **Day | Month | Year** dengan drill-down Year → Month → Day dan pautan naik balik. Day: jam 24 jam (suhu bilik vs sasaran, masa ON, sesi, status live hari ini). Month/Year: jam buka, Energy/Cost/Rate dan graf suhu purata. Rekod bermula 2026-12-16.
-- **Dokumentasi:** README dan CLAUDE.md dikemas kini mengikut fungsi Day, drill-down dan lokasi data baru. Screenshot README masih versi lama (belum ambil semula).
+- **Dokumentasi:** README dan CLAUDE.md dikemas kini mengikut fungsi Day, drill-down dan lokasi data baru. Screenshot README (`docs/screenshots/`) sudah diambil semula 2026-12-19: Control = keadaan sebenar; Day dan Month = **data janaan** (bukan data sebenar, ditandakan dalam README).
 - **Anggaran kos:** kadar lalai 44.43 sen/kWh = kadar asas, **disahkan dengan bil TNB sebenar (Nov 2026)**: tenaga 27.03 + kapasiti 4.55 + rangkaian 12.85. Bil tunjuk rebat EEI −22.5 sen/kWh (berperingkat ikut kWh) menjadikan purata sebenar ±22 sen/kWh untuk rumah ini (276 kWh = RM60.55); AFA, SST 8% dan caj runcit hanya >800 kWh. Kadar user ditetapkan ke 21.9 sen dalam `tariff.json` (gitignored). Lalai repo kekal 44.43 dengan nota EEI dalam app. Boleh ubah dalam app, `tariff.json`. Living room tiada data arus → anggaran kasar daripada Office.
 
 ## Keputusan tetap
@@ -38,13 +38,16 @@
 | Fail kunci `tailscale cert` pernah wujud dalam folder OneDrive | Dipadam segera, tak pernah di-commit; risiko rendah |
 | Satu commit lama ada nama hos Tailscale; mesej commit lama Melayu | Dibiarkan; tulis semula sejarah lagi hanya jika user mahu |
 | `usage.db` tak lagi di-backup OneDrive | Salin berkala ke tempat selamat jika sejarah penting (data bermula 2026-12-16) |
-| Screenshot README lapuk (tiada Day, drill-down, graf suhu) | Ambil semula `docs/screenshots/` bila sempat |
 | URL tak simpan range/tarikh (refresh kembali ke Month semasa) | Boleh tambah hash `#usage/day/2026-12-17` jika mahu pautan boleh dikongsi |
 | Belum diuji: hari dengan banyak sesi ON; pemilih tarikh Day pada Safari/iOS; start sendiri selepas reboot dengan lokasi data baru | Uji bila ada peluang |
 | Purata suhu harian sembunyikan turun-naik; `room_temp` ialah sensor dalaman unit (anggaran) | Had diketahui, dinyatakan dalam README dan app |
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-19 — Screenshot README diambil semula (data janaan)
+
+**Kenapa data janaan:** screenshot Usage/Day dengan data sebenar mendedahkan jam dan waktu aircond ON (tabiat rumah) dalam repo PUBLIC; `usage.db` memang ditanda jangan commit. **Cara:** salinan app pada port 5001 dalam folder sementara (di luar projek) dengan `usage.db` janaan (`CONNECTLIFE_DATA_DIR`, 19 hari corak kerja/malam, rawak tetap), tanpa logger; kelayakan dibaca dari `.env` dalam proses sahaja; Edge headless + DevTools protocol (tiada pakej dipasang). Dashboard sebenar (port 5000) tak disentuh. **Hasil:** `control-desktop.png` (keadaan sebenar; kedua-dua unit OFF masa itu, tiada aircond dihidupkan untuk gambar), `day-desktop.png` (baru), `usage-desktop.png` (Month, kini dengan graf suhu dan "Open day →"). README: jadual tiga lajur + nota "generated sample data". Skrip janaan tidak disimpan dalam repo; ulang dengan mengikut kaedah di atas jika UI berubah banyak.
 
 ## 2026-12-19 — Tamat sesi: data keluar OneDrive, graf suhu, Day, drill-down
 
