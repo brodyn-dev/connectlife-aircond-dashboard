@@ -266,7 +266,9 @@
   .tarea .t-sel { stroke-width: 9px; }
   .tlabels { pointer-events: none; }
   /* ===== Day view: one day in detail ===== */
-  .period .today-link { grid-column: 1 / -1; justify-self: center; }
+  .period .link-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1.25rem; }
+  .rate-btn.sm { min-height: 32px; }
+  .drill-row { margin-top: -0.4rem; }
   input[type="date"] {
     width: 100%; min-height: 44px; padding: 0.5rem 1.1rem; border-radius: 999px; color-scheme: dark;
     border: 1px solid var(--line-strong); background-color: var(--panel-2); color: var(--text); font: 400 0.95rem var(--sans); cursor: pointer;
@@ -715,7 +717,8 @@ function renderPeriod() {
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <select id="period-select" aria-label="Choose ${usageRange}">${list.map((v) => `<option value="${v}" ${v === cur ? "selected" : ""}>${label(v)}</option>`).join("")}</select>
     <button type="button" class="icon-btn" data-action="period-step" data-step="1" aria-label="Next ${usageRange}" ${i < 0 || i >= list.length - 1 ? "disabled" : ""}>
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    ${usageRange === "month" ? `<span class="link-row"><button type="button" class="rate-btn" data-action="up" aria-label="Show ${cur.slice(0, 4)} in Year view"><span aria-hidden="true">↑</span> ${cur.slice(0, 4)}</button></span>` : ""}`;
 }
 
 function bucketsFor(dev) {
@@ -792,6 +795,16 @@ function roughFactor(dev) {
   return null;
 }
 
+function drillBtn(b, text) {
+  // Open one bucket at the next level down: a day in Month view opens Day, a month in Year view opens Month.
+  // text "" = the standalone "Open day/month" button under the chart; otherwise a link inside the table.
+  if (b.future || b.recorded_s === 0) return "";
+  const target = usageRange === "year" ? "Month" : "Day";
+  const aria = `Open ${bucketName(b)} in ${target} view`;
+  if (text) return `<button type="button" class="rate-btn sm" data-action="drill" data-date="${b.key}" aria-label="${aria}">${text}</button>`;
+  return `<p class="drill-row"><button type="button" class="rate-btn sm" data-action="drill" data-date="${b.key}" aria-label="${aria}">Open ${usageRange === "year" ? "month" : "day"} <span aria-hidden="true">→</span></button></p>`;
+}
+
 function tempAxis(temps) {
   // Whole degrees with 1° padding, at least 6° tall and an even height so the middle gridline is a whole degree.
   let lo = Math.floor(Math.min(...temps)) - 1;
@@ -845,7 +858,10 @@ function renderDayNav() {
     <button type="button" class="icon-btn" data-action="day-step" data-step="-1" aria-label="Previous day" ${cur <= first ? "disabled" : ""}>${chev("M15 5l-7 7 7 7")}</button>
     <input type="date" id="day-date" value="${cur}" min="${first}" max="${dayData.today}" aria-label="Choose day">
     <button type="button" class="icon-btn" data-action="day-step" data-step="1" aria-label="Next day" ${cur >= dayData.today ? "disabled" : ""}>${chev("M9 5l7 7-7 7")}</button>
-    ${cur !== dayData.today ? '<button type="button" class="rate-btn today-link" data-action="day-today">Back to today</button>' : ""}`;
+    <span class="link-row">
+      <button type="button" class="rate-btn" data-action="up" aria-label="Show ${monthLabel(cur.slice(0, 7))} in Month view"><span aria-hidden="true">↑</span> ${monthLabel(cur.slice(0, 7))}</button>
+      ${cur !== dayData.today ? '<button type="button" class="rate-btn" data-action="day-today">Back to today</button>' : ""}
+    </span>`;
   if (keep) { const k = $(`#period ${keep}`); if (k && !k.disabled) k.focus({ preventScroll: true }); }
 }
 
@@ -988,7 +1004,8 @@ function usagePanel(dev, active) {
   const axisH = (s) => (s === 0 ? "0" : `${s / 3600}h`);
   const hasEst = buckets.some((b) => b.est_kwh !== null);
   const total = buckets.reduce((a, b) => a + b.on_s, 0);
-  const used = buckets.reduce((a, b) => a + b.used, 0);
+  // Month view counts days; Year view works one level up and counts months (a month is "used" if any day in it was).
+  const used = usageRange === "year" ? buckets.filter((b) => b.used > 0).length : buckets.reduce((a, b) => a + b.used, 0);
   const avg = used ? total / used : 0;
 
   const cols = buckets.map((b) => {
@@ -1056,7 +1073,8 @@ function usagePanel(dev, active) {
     ? `<b>${bucketName(sel)}</b>: while on, room averaged <b>${fmtT(sel.avg_room)}°C</b> and target <b>${fmtT(sel.avg_target)}°C</b>.`
     : sel.future || sel.recorded_s === 0 ? "" : `<b>${bucketName(sel)}</b>: the unit was not on, so no temperature to show.`;
 
-  const stats = [["Total on", fmtDur(total)], ["Days used", String(used)], ["Avg per used day", fmtDur(avg)]];
+  const lvl = unit;   // "day" in Month view, "month" in Year view
+  const stats = [["Total on", fmtDur(total)], [`${lvl === "month" ? "Months" : "Days"} used`, String(used)], [`Avg per used ${lvl}`, fmtDur(avg)]];
   {
     // Always 6 cells so both units line up; a unit without current data shows n/a (not 0).
     const kwh = buckets.reduce((a, b) => a + (b.est_kwh || 0), 0);
@@ -1064,8 +1082,9 @@ function usagePanel(dev, active) {
     stats.push([`Cost (${tag})`, hasEst && tariff ? rm(kwh) : "n/a"]);
   }
 
+  const rowLabel = (b) => (b.key === todayKey ? (usageRange === "year" ? "This month" : "Today") : bucketName(b));
   const rows = [...buckets].filter((b) => !b.future).reverse().map((b) => `<tr>
-      <td>${b.key === todayKey ? (usageRange === "year" ? "This month" : "Today") : bucketName(b)}</td>
+      <td>${drillBtn(b, rowLabel(b)) || rowLabel(b)}</td>
       <td class="num">${b.recorded_s === 0 ? "—" : fmtDur(b.on_s)}</td>
       <td class="dim">${b.on_s ? esc(OPTION_LABELS.mode[b.top_mode] || b.top_mode || "—") : "—"}</td>
       <td class="num dim">${fmtT(b.avg_room)}</td>
@@ -1085,6 +1104,7 @@ function usagePanel(dev, active) {
         <div class="chart-scroll"><div class="chart ${usageRange}" role="group" aria-label="${heading}">${cols}</div></div>
       </div>
       <p class="chart-detail" aria-live="polite">${detail}</p>
+      ${drillBtn(sel, "")}
       <div class="temp-section">
         <div class="chart-head"><span>${usageRange === "month" ? `Temperature while on, ${monthLabel(pickedMonth())}` : `Temperature while on, ${pickedYear()}`}</span></div>
         ${tempChart}
@@ -1149,6 +1169,16 @@ function readHash() {
   if (m && m[2] !== undefined) selDev = Number(m[2]);
   if (devicesCache.length && selDev >= devicesCache.length) selDev = 0;
 }
+function switchRange(range) {
+  usageRange = range;
+  chartScroll = null;
+  syncRangeButtons();
+  usageData = null;
+  $("#usage-body").innerHTML = '<p class="msg">Loading…</p>';
+  renderPeriod();
+  loadUsage();
+}
+
 function syncRangeButtons() {
   document.querySelectorAll("[data-action='set-range']").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === usageRange)));
 }
@@ -1303,14 +1333,29 @@ document.addEventListener("click", (e) => {
   const action = btn.dataset.action;
 
   if (action === "sheet-close") { closeSheet(); return; }
-  if (action === "set-range") {
-    usageRange = btn.dataset.range;
-    chartScroll = null;
-    syncRangeButtons();
-    usageData = null;
-    $("#usage-body").innerHTML = `<p class="msg">Loading ${usageRange === "day" ? "day" : "usage"} data…</p>`;
-    renderPeriod();
-    loadUsage();
+  if (action === "set-range") { switchRange(btn.dataset.range); return; }
+  if (action === "drill") {
+    // Year -> Month -> Day
+    const key = btn.dataset.date;
+    if (usageRange === "month") { dayDate = key === usageData.today ? null : key; switchRange("day"); }
+    else if (usageRange === "year") { usageMonth = key; switchRange("month"); }
+    window.scrollTo({ top: 0 });
+    return;
+  }
+  if (action === "up") {
+    // Day -> Month -> Year, keeping what we came from selected so the context is not lost.
+    if (usageRange === "day" && dayData) {
+      const ym = dayData.date.slice(0, 7);
+      for (const d of devicesCache) selDays[`${d.puid}|month|${ym}`] = dayData.date;
+      usageMonth = ym;
+      switchRange("month");
+    } else if (usageRange === "month") {
+      const ym = pickedMonth();
+      for (const d of devicesCache) selDays[`${d.puid}|year|${ym.slice(0, 4)}`] = ym;
+      usageYear = ym.slice(0, 4);
+      switchRange("year");
+    }
+    window.scrollTo({ top: 0 });
     return;
   }
   if (action === "period-step") {
