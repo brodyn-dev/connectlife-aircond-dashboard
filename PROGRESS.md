@@ -37,6 +37,10 @@
 
 ## Log Round
 
+## 2026-12-19 — Day dipindah masuk tab Usage
+
+**Kenapa:** user mahu Day sebagai pilihan di sebelah Month dan Year, bukan tab berasingan (lebih konsisten; sepatutnya ditanya dulu). **Buat:** tab atas kembali Control | Usage; dalam Usage ada butang range **Day | Month | Year**. Day guna slot `#period` (pemilih tarikh) dan `#usage-body` (panel per unit) yang sama dengan Month/Year; `renderUsage`/`renderPeriod`/`loadUsage` menghantar ke logik Day bila `usageRange === "day"`. Section/tab Day lama dan CSS/id `#day-nav`/`#day-body` dibuang. Pautan lama `#day[/n]` dialihkan ke `#usage[/n]` dengan range Day (`readHash`). Backend `/api/day` tak berubah. Tarikh Day yang dipilih kekal bila tukar range dan kembali. **Disemak:** Day/Month/Year saling bertukar, langkah hari, "Back to today", pautan lama `#day/1`, tukar unit, 390px dan 1280px (dua lajur), `sloplint` bersih, tiada ralat JS (ralat service worker dalam pane memang sedia ada).
+
 ## 2026-12-19 — Tab Day (pemantauan satu hari)
 
 **Apa:** tab baru **Day** (Control | Day | Usage) untuk lihat satu hari penuh: pemilih tarikh (prev/next, "Back to today"), per unit ada baris "Now" (live, dari `/api/devices`), 6 statistik (On time, Sessions, Energy, Cost, Avg room, Avg target), graf 24 jam (suhu bilik garis penuh, suhu sasaran putus-putus, kawasan/jalur kuning = ON, garis menegak "sekarang"), dan jadual sesi ON (masa, tempoh, mod, target). **Backend:** `usage_log.day()` + route `/api/day` (bucket 5 min; jurang >150s memutuskan garis dan sesi; sesi yang melepasi tengah malam dipotong pada 00:00; suhu bilik juga ditunjuk semasa OFF, suhu sasaran hanya semasa ON). Hari ini auto-refresh 60s. Tenaga Living room guna anggaran kasar yang sama seperti tab Usage (ditanda "rough"). Refactor kecil: `tempAxis()` dikongsi dengan graf suhu Usage. **Disemak:** desktop dan 390px (tiada skrol mendatar), navigasi hari, hari tanpa data, `sloplint` bersih. **Belum diuji:** hari dengan banyak sesi (data baru ada 1–2 sesi/hari), perubahan DST (tak berkaitan di Malaysia), pemilih tarikh pada Safari/iOS. **Had:** data intra-hari bermula 2026-12-16; hari sebelum itu kosong.

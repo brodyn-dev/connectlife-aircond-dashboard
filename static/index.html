@@ -266,8 +266,7 @@
   .tarea .t-sel { stroke-width: 9px; }
   .tlabels { pointer-events: none; }
   /* ===== Day view: one day in detail ===== */
-  #day-nav { max-width: 360px; margin: 0 auto 1rem; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0.5rem; align-items: center; }
-  #day-nav .today-link { grid-column: 1 / -1; justify-self: center; }
+  .period .today-link { grid-column: 1 / -1; justify-self: center; }
   input[type="date"] {
     width: 100%; min-height: 44px; padding: 0.5rem 1.1rem; border-radius: 999px; color-scheme: dark;
     border: 1px solid var(--line-strong); background-color: var(--panel-2); color: var(--text); font: 400 0.95rem var(--sans); cursor: pointer;
@@ -322,9 +321,9 @@
   }
   @media (min-width: 860px) {
     .view { max-width: 1200px; }
-    #devices, #usage-body, #day-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); align-items: start; }
+    #devices, #usage-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); align-items: start; }
     .panel, .usage-panel { display: block !important; }
-    #usage-body, #day-body { align-items: stretch; }
+    #usage-body { align-items: stretch; }
     #devpick { display: none; }
   }
   @media (max-width: 380px) {
@@ -341,7 +340,6 @@
     <h1>Aircond</h1>
     <nav class="tabs" aria-label="Views">
       <a href="#control" aria-current="page">Control</a>
-      <a href="#day">Day</a>
       <a href="#usage">Usage</a>
     </nav>
   </div>
@@ -352,17 +350,14 @@
   <section id="view-control" class="view" aria-label="Control">
     <div id="devices"><div class="skeleton" aria-hidden="true"></div></div>
   </section>
-  <section id="view-day" class="view" aria-label="Day" hidden>
-    <div id="day-nav"></div>
-    <div id="day-body"><p class="msg">Loading day data…</p></div>
-  </section>
   <section id="view-usage" class="view" aria-label="Usage" hidden>
     <div class="seg range" role="group" aria-label="Range">
+      <button type="button" data-action="set-range" data-range="day" aria-pressed="false">Day</button>
       <button type="button" data-action="set-range" data-range="month" aria-pressed="true">Month</button>
       <button type="button" data-action="set-range" data-range="year" aria-pressed="false">Year</button>
     </div>
     <div class="period" id="period"></div>
-    <div id="usage-body"><p class="msg">Loading usage data…</p></div>
+    <div id="usage-body"><p class="msg">Loading…</p></div>
   </section>
 </main>
 <dialog id="sheet" aria-labelledby="sheet-title">
@@ -659,6 +654,7 @@ sheetEl.addEventListener("close", () => {
 
 /* ---------- Usage: daily chart ---------- */
 function renderUsage() {
+  if (usageRange === "day") { renderDay(); return; }   // Day shares this tab, the period slot and the body with Month/Year
   const el = $("#usage-body");
   if (usageError && !usageData) { el.innerHTML = `<p class="msg error">Could not load usage data: ${esc(usageError)}</p>`; return; }
   if (!usageData) return;
@@ -707,6 +703,7 @@ function periodList() {
 }
 
 function renderPeriod() {
+  if (usageRange === "day") { renderDayNav(); return; }
   const el = $("#period");
   const list = periodList();
   const cur = usageRange === "month" ? pickedMonth() : pickedYear();
@@ -824,22 +821,23 @@ async function loadDay() {
   } catch (err) {
     dayError = err.message;
   }
+  if (usageRange !== "day") return;   // the user switched to Month/Year while this was loading
   renderDayNav();
   renderDay();
 }
 
 function setDay(value) {
   dayDate = value;
-  $("#day-body").innerHTML = '<p class="msg">Loading day data…</p>';
+  $("#usage-body").innerHTML = '<p class="msg">Loading day data…</p>';
   loadDay();
 }
 
 function renderDayNav() {
-  const el = $("#day-nav");
+  const el = $("#period");   // shared with Month/Year: the same slot holds the day stepper
   if (!dayData) { el.innerHTML = ""; return; }
   if (document.activeElement?.id === "day-date") return;   // do not disturb the date picker while it is open
   const a = document.activeElement;
-  const keep = a && a.closest("#day-nav") && a.dataset.action ? `[data-action="${a.dataset.action}"]${a.dataset.step ? `[data-step="${a.dataset.step}"]` : ""}` : null;
+  const keep = a && a.closest("#period") && a.dataset.action ? `[data-action="${a.dataset.action}"]${a.dataset.step ? `[data-step="${a.dataset.step}"]` : ""}` : null;
   const cur = dayData.date;
   const first = (dayData.recording_since || dayData.today).slice(0, 10);
   const chev = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -848,7 +846,7 @@ function renderDayNav() {
     <input type="date" id="day-date" value="${cur}" min="${first}" max="${dayData.today}" aria-label="Choose day">
     <button type="button" class="icon-btn" data-action="day-step" data-step="1" aria-label="Next day" ${cur >= dayData.today ? "disabled" : ""}>${chev("M9 5l7 7-7 7")}</button>
     ${cur !== dayData.today ? '<button type="button" class="rate-btn today-link" data-action="day-today">Back to today</button>' : ""}`;
-  if (keep) { const k = $(`#day-nav ${keep}`); if (k && !k.disabled) k.focus({ preventScroll: true }); }
+  if (keep) { const k = $(`#period ${keep}`); if (k && !k.disabled) k.focus({ preventScroll: true }); }
 }
 
 function dayRoughFactor(dev) {
@@ -864,9 +862,9 @@ function dayRoughFactor(dev) {
 }
 
 function renderDay() {
-  const el = $("#day-body");
+  const el = $("#usage-body");
   if (dayError && !dayData) { el.innerHTML = `<p class="msg error">Could not load day data: ${esc(dayError)}</p>`; return; }
-  if (!dayData) return;
+  if (!dayData || !devicesCache.length) return;
   el.innerHTML = devicesCache.map((cur, i) => {
     const dev = dayData.devices.find((d) => d.puid === cur.puid)
       || { puid: cur.puid, name: cur.name, on_s: 0, recorded_s: 0, est_kwh: null, avg_room: null, avg_target: null, sessions: [], buckets: [] };
@@ -1107,7 +1105,7 @@ function usagePanel(dev, active) {
 function focusKey() {
   const a = document.activeElement;
   if (!a || a === document.body || a.tagName === "SUMMARY") return null;
-  if (!a.closest("#devices, #sheet-body, #usage-body, #day-body, #devpick")) return null;
+  if (!a.closest("#devices, #sheet-body, #usage-body, #devpick")) return null;
   if (a.id) return `#${CSS.escape(a.id)}`;
   let sel = a.tagName.toLowerCase();
   for (const k of ["action", "device", "value", "minutes", "date", "sheet", "field"]) {
@@ -1124,13 +1122,11 @@ function renderAll() {
     else a.removeAttribute("aria-current");
   });
   $("#view-control").hidden = view !== "control";
-  $("#view-day").hidden = view !== "day";
   $("#view-usage").hidden = view !== "usage";
   if (loaded) {
     renderPicker();
     $("#devices").innerHTML = devicesHtml();
     renderUsage();
-    renderDay();
     renderSheet();
   }
   if (key) {
@@ -1143,10 +1139,26 @@ function renderAll() {
 function readHash() {
   const m = location.hash.match(/^#(control|day|usage)(?:\/(\d+))?$/);
   view = m ? m[1] : "control";
+  if (view === "day") {
+    // Old link: Day now lives inside Usage as a range next to Month and Year.
+    view = "usage";
+    usageRange = "day";
+    syncRangeButtons();
+    history.replaceState(null, "", `#usage${m[2] !== undefined ? `/${m[2]}` : ""}`);   // replaceState does not fire hashchange
+  }
   if (m && m[2] !== undefined) selDev = Number(m[2]);
   if (devicesCache.length && selDev >= devicesCache.length) selDev = 0;
 }
-window.addEventListener("hashchange", () => { readHash(); renderAll(); if (view === "day") loadDay(); });
+function syncRangeButtons() {
+  document.querySelectorAll("[data-action='set-range']").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === usageRange)));
+}
+
+window.addEventListener("hashchange", () => {
+  const wasDay = usageRange === "day";
+  readHash();
+  renderAll();
+  if (!wasDay && usageRange === "day") { renderPeriod(); loadDay(); }   // arrived through an old #day link
+});
 
 /* ---------- Data ---------- */
 function userIsInteracting() {
@@ -1178,6 +1190,7 @@ async function loadOptions() {
 }
 
 async function loadUsage() {
+  if (usageRange === "day") { await loadDay(); return; }
   const range = usageRange;
   const period = range === "month" ? usageMonth : usageYear;
   const qs = range === "month" ? (period ? `month=${period}` : "month=" + (curMonth() || "")) : (period ? `year=${period}` : "year=" + (curYear() || ""));
@@ -1293,9 +1306,9 @@ document.addEventListener("click", (e) => {
   if (action === "set-range") {
     usageRange = btn.dataset.range;
     chartScroll = null;
-    document.querySelectorAll("[data-action='set-range']").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === usageRange)));
+    syncRangeButtons();
     usageData = null;
-    $("#usage-body").innerHTML = '<p class="msg">Loading usage data…</p>';
+    $("#usage-body").innerHTML = `<p class="msg">Loading ${usageRange === "day" ? "day" : "usage"} data…</p>`;
     renderPeriod();
     loadUsage();
     return;
@@ -1374,8 +1387,7 @@ if ("serviceWorker" in navigator) {
   setInterval(loadDevices, 10000);
   loadUsage();
   setInterval(loadUsage, 300000);
-  if (view === "day") loadDay();
-  setInterval(() => { if (view === "day" && !dayDate) loadDay(); }, 60000);   // only today changes
+  setInterval(() => { if (view === "usage" && usageRange === "day" && !dayDate) loadDay(); }, 60000);   // only today changes
 })();
 </script>
 </body>
