@@ -5,7 +5,7 @@
 ## Status semasa
 
 - **Repo PUBLIC** (MIT) sejak 2026-12-16, ada README + screenshot. Sejarah git ditulis semula sekali untuk tukar emel pengarang kepada noreply GitHub; jangan commit dengan emel peribadi. Komen kod dalam English; PROGRESS.md/CLAUDE.md kekal Melayu.
-- **Siap & berfungsi.** Flask dashboard di `127.0.0.1:5000`, auto-start melalui Startup folder Windows (perlu log masuk Windows). Kod dah di-push ke GitHub (`main`).
+- **Siap & berfungsi.** Flask dashboard di `127.0.0.1:5000`, auto-start melalui Startup folder Windows (perlu log masuk Windows) + watchdog (task "ConnectLife Watchdog", tiap 2 minit) yang restart server kalau port 5000 mati. Kod dah di-push ke GitHub (`main`).
 - **Akses fon:** PWA melalui Tailscale Serve (`https://<machine>.<tailnet>.ts.net/`, tailnet sahaja). Tailscale mesti ON pada fon; PC mesti hidup dan log masuk.
 - **UI:** tab Control | Usage, teks Inggeris, gaya Delivo gelap + aksen kuning, `sloplint --scope app` bersih. Kawalan padat satu skrin (Mode, Fan, Eco/Quiet/Turbo, Timer, More).
 - **Usage:** logger SQLite (`usage.db`, tiap minit, disimpan di `%LOCALAPPDATA%\ConnectLife`, bukan OneDrive) → range **Day | Month | Year** dengan drill-down Year → Month → Day dan pautan naik balik. Day: jam 24 jam (suhu bilik vs sasaran, masa ON, sesi, status live hari ini). Month/Year: jam buka, Energy/Cost/Rate dan graf suhu purata. Rekod bermula 2026-12-16.
