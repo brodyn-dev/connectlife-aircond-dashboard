@@ -17,6 +17,7 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 - `run_dashboard.bat` / `start_dashboard_silent.vbs` / `stop_dashboard.bat` — auto-start (shortcut ke `.vbs` dalam Startup folder Windows; `.vbs` kira path sendiri) dan stop/start manual.
 - `.env` (gitignored) — credential ConnectLife (kata laluan native, BUKAN Google SSO). `tariff.json`, `usage.db` — data pengguna, gitignored.
 - `docs/PROGRESS-ARCHIVE.md` — entri PROGRESS lama (2026-11-26).
+- `watchdog.ps1` / `install_watchdog.ps1` — scheduled task "ConnectLife Watchdog" (log masuk + tiap 2 minit): restart dashboard kalau port 5000 mati. `install_watchdog.ps1 -Remove` untuk buang. Untuk henti manual, disable task dulu atau watchdog hidupkan balik.
 
 **Run manual:** `venv\Scripts\python.exe app.py`, buka `http://localhost:5000`. **Data runtime (`usage.db`, `dashboard.log`) duduk di `%LOCALAPPDATA%\ConnectLife\`, BUKAN dalam folder projek** (OneDrive tak boleh sync SQLite yang terbuka). Override dengan env `CONNECTLIFE_DATA_DIR`. Selepas ubah `app.py`/`usage_log.py`, restart (hentikan `pythonw` yang jalankan `app.py`, jalankan `start_dashboard_silent.vbs`). `index.html` dihantar tanpa cache, tak perlu restart.
 

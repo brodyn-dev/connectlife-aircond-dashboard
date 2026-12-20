@@ -31,7 +31,8 @@
 |---|---|
 | Service worker gagal didaftar dalam Browser pane Claude | Mungkin had pane; belum disahkan dalam Brave/Chrome sebenar |
 | Aircond dihidupkan guna remote asal ikut direkod? | Jangkaan ya (cloud laporkan keadaan sebenar); belum diuji |
-| Dashboard tak start jika PC tersangkut di skrin login | Startup folder jalan lepas login sahaja |
+| Dashboard tak start jika PC tersangkut di skrin login | Startup folder dan watchdog jalan lepas login sahaja |
+| Punca server mati senyap 2026-12-20 22:24 | Tak diketahui; watchdog restart dalam ≤2 minit. Semak `watchdog.log` untuk kekerapan |
 | Bulan/tahun lepas kosong | Normal, data bermula 2026-12-16; tak boleh diisi semula |
 | `summary()` baca semua baris mentah dalam tempoh | Pertimbang jadual ringkasan harian bila data besar (±500k baris/tahun) |
 | Anggaran kasar Living room | Boleh meleset ±15–30%; banding hari/hari sahaja |
@@ -44,6 +45,10 @@
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-21 — Watchdog (auto-restart bila server mati)
+
+**Kenapa:** server mati senyap 2026-12-20 22:24 (log berhenti tanpa error, PC tak restart) dan data penggunaan terputus ±8 jam. Punca proses mati **belum diketahui**. **Buat:** `watchdog.ps1` (cuba TCP connect ke 127.0.0.1:5000, ulang sekali selepas 5s, kalau masih mati jalankan `start_dashboard_silent.vbs`, log ke `%LOCALAPPDATA%\ConnectLife\watchdog.log`) dan `install_watchdog.ps1` (daftar task "ConnectLife Watchdog": masa log masuk + tiap 2 minit; `-Remove` untuk buang). **Disemak:** matikan `app.py`, jalankan task → server hidup semula dalam ±20s, `watchdog.log` dicatat. **Ingat:** `stop_dashboard.bat` akan "dibatalkan" watchdog dalam ≤2 minit; untuk henti sebenar, `Disable-ScheduledTask 'ConnectLife Watchdog'` dulu. Watchdog hanya cover masa PC log masuk; jurang data semasa server mati tetap hilang.
 
 ## 2026-12-19 — Usage dibuka pada Day (default)
 
