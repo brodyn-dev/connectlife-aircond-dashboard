@@ -62,13 +62,13 @@ def _decode_temp_compensate(raw) -> int | None:
 # Fault names whose meaning is confirmed (from common Hisense/HVAC protocol context).
 # Other f_e_* codes are shown by their raw key only: do not invent meanings that are not certain.
 FAULT_LABELS = {
-    "f_e_inwifi": "Isu sambungan WiFi (indoor)",
-    "f_e_intemp": "Sensor suhu indoor bermasalah",
-    "f_e_outtemp": "Sensor suhu outdoor bermasalah",
-    "f_e_incoiltemp": "Sensor suhu coil indoor bermasalah",
-    "f_e_outcoiltemp": "Sensor suhu coil outdoor bermasalah",
-    "f_e_infanmotor": "Motor kipas indoor bermasalah",
-    "f_e_inele": "Isu elektrik indoor",
+    "f_e_inwifi": "Indoor Wi-Fi connection problem",
+    "f_e_intemp": "Indoor temperature sensor fault",
+    "f_e_outtemp": "Outdoor temperature sensor fault",
+    "f_e_incoiltemp": "Indoor coil temperature sensor fault",
+    "f_e_outcoiltemp": "Outdoor coil temperature sensor fault",
+    "f_e_infanmotor": "Indoor fan motor fault",
+    "f_e_inele": "Indoor electrical problem",
 }
 # f_e_push is an internal notification flag (disabled in connectlife-ha), not a real fault.
 FAULT_IGNORE_KEYS = {"f_e_push"}
@@ -248,9 +248,9 @@ def api_set_timer(puid: str):
     try:
         minutes = float(body["minutes"])
     except (KeyError, TypeError, ValueError):
-        return jsonify({"error": "minutes (number) diperlukan"}), 400
+        return jsonify({"error": "minutes (number) is required"}), 400
     if minutes <= 0 or minutes > 24 * 60:
-        return jsonify({"error": "minutes mesti antara 1 dan 1440 (24 jam)"}), 400
+        return jsonify({"error": "minutes must be between 1 and 1440 (24 hours)"}), 400
     turn_on = body.get("action") == "on"
     result = cl_client.schedule_power(puid, minutes, turn_on)
     return jsonify({"ok": True, "timer": result})
@@ -334,5 +334,6 @@ def _usage_fetch() -> list[dict]:
 
 
 if __name__ == "__main__":
+    cl_client.restore_timers()
     usage_log.start(_usage_fetch)  # record status every minute while app.py runs
     app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

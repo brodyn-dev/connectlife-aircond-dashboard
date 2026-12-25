@@ -47,6 +47,10 @@
 
 ## Log Round
 
+## 2026-12-25 — Control: lima isu dibaiki + butang All off
+
+**Keputusan user:** butang "All off" di **bawah panel**. **Buat:** (1) timer disimpan di `timers.json` (folder data) dan dipulihkan bila `app.py` start; lewat >10 min (`TIMER_LATE_LIMIT_S`) tak dijalankan, ditanda gagal; (2) arahan timer dicuba 3 kali, kalau gagal panel tunjuk "failed"; (3) ralat arahan kekal sampai Dismiss atau arahan baru; (4) teks ralat/fault Inggeris; (5) unit offline: kawalan dimatikan (butang Timer kekal). All off hanya matikan unit online yang ON dan sebut yang offline; ia tak batalkan timer. **Diuji:** cloud palsu di port 5001 (ralat arahan, timer gagal, offline, All off, restart + timer lewat), 375px, `sloplint` bersih. **Belum diuji:** All off dan timer pada aircond sebenar.
+
 ## 2026-12-25 — Screenshot README (Day, Month) diambil semula
 
 **Data janaan sepenuhnya:** unit palsu (`cl_client` diganti stub, tiada panggilan cloud atau `.env`) dan `usage.db` sementara, port 5001, Edge headless + CDP (`aiohttp` dari venv). Skrip dalam `%USERPROFILE%\ConnectLife-backup\shots.py` (arg: folder projek, folder kerja). Gambar Control tak diubah. Dashboard sebenar tak disentuh.

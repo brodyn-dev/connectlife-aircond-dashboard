@@ -148,6 +148,17 @@
   }
   .chips button[aria-pressed="true"]::before { content: "✓ "; }
   .chips button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .panel button:disabled, .sheet-sec button:disabled, .all-off button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .offline-note { margin: 0.75rem 0 0; font-size: 0.875rem; line-height: 1.45; color: var(--danger); }
+  .all-off { max-width: 520px; margin: 1rem auto 0; }
+  .all-off button { width: 100%; min-height: 48px; }
+  #cmd-error {
+    position: fixed; z-index: 6; left: var(--pad); right: var(--pad); bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+    max-width: 520px; margin: 0 auto; padding: 0.75rem 0.75rem 0.75rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    border-radius: 16px; background: var(--danger-bg); border: 1px solid var(--danger); font-size: 0.9rem; line-height: 1.45;
+  }
+  #cmd-error p { margin: 0; white-space: pre-line; }
+  body:has(#cmd-error:not([hidden])) main { padding-bottom: 7rem; }  /* room to scroll clear of the error */
   .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1rem; }
   .action {
     display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; min-height: 56px; padding: 0.6rem 1rem;
@@ -156,6 +167,7 @@
   .action .a-label { font-size: 0.95rem; font-weight: 500; }
   .action .a-val { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .action .a-val.on { color: var(--accent); }
+  .action .a-val.failed { color: var(--danger); }
 
   .empty { margin: 2rem 0; color: var(--muted); font-size: 1rem; line-height: 1.5; }
   .skeleton { height: 36rem; border-radius: 28px; background: var(--panel); border: 1px solid var(--line); animation: pulse 1.4s ease-in-out infinite; }
@@ -367,10 +379,12 @@
   </div>
 </header>
 <div id="status-msg" role="status">Loading devices…</div>
+<div id="cmd-error" hidden><p role="alert"></p><button type="button" class="btn" data-action="dismiss-error">Dismiss</button></div>
 <main>
   <div class="picker" id="devpick" role="group" aria-label="Choose unit"></div>
   <section id="view-control" class="view" aria-label="Control">
     <div id="devices"><div class="skeleton" aria-hidden="true"></div></div>
+    <p class="all-off"><button type="button" class="btn" data-action="all-off" disabled>All off</button></p>
   </section>
   <section id="view-usage" class="view" aria-label="Usage" hidden>
     <div class="seg range" role="group" aria-label="Range">
@@ -430,7 +444,7 @@ const tempTimers = {};
 
 async function fetchJSON(url, opts) {
   const res = await fetch(url, opts);
-  if (!res.ok) throw new Error(`Request gagal: ${res.status}`);
+  if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return res.json();
 }
 
@@ -438,6 +452,14 @@ function setStatus(text, isError) {
   const el = $("#status-msg");
   if (el.textContent !== text) el.textContent = text;   // avoid the screen reader re-announcing every 10s
   el.classList.toggle("error", !!isError);
+}
+
+// A failed command stays on screen until dismissed or until the next command: the 10s refresh must not erase it.
+function clearCmdError() { $("#cmd-error").hidden = true; $("#cmd-error p").textContent = ""; }
+function showCmdError(text) {
+  const p = $("#cmd-error p");
+  p.textContent = p.textContent ? `${p.textContent}\n${text}` : text;
+  $("#cmd-error").hidden = false;
 }
 
 /* ---------- Format ---------- */
@@ -495,6 +517,7 @@ function renderScale(target) {
 function timerSummary(device) {
   if (!device.timer) return `<span class="a-val">None</span>`;
   const label = device.timer.action === "on" ? "ON" : "OFF";
+  if (device.timer.failed) return `<span class="a-val failed">${label} at ${esc(device.timer.fire_at_local)} failed</span>`;
   return `<span class="a-val on">${label} at ${esc(device.timer.fire_at_local)}</span>`;
 }
 
@@ -519,6 +542,7 @@ function renderPanel(device, index) {
         <button type="button" class="power" data-action="power" data-device="${index}" aria-pressed="${device.power}" aria-label="Power ${esc(device.name)}, currently ${device.power ? "ON" : "OFF"}">${ICON_POWER}</button>
       </div>
       ${faultBox}
+      ${device.online ? "" : `<p class="offline-note">This unit is offline, so commands cannot be sent.</p>`}
       <div class="dial">
         <button type="button" class="step" data-action="temp-down" data-device="${index}" aria-label="Lower temperature">−</button>
         <div class="target" role="status" aria-label="Target temperature ${device.target_temp ?? "unknown"} degrees">${device.target_temp ?? "—"}<small>°C</small></div>
@@ -562,6 +586,12 @@ function renderPicker() {
 
 /* ---------- Sheet: timer & tetapan lanjutan ---------- */
 function renderTimerSheet(device, index) {
+  if (device.timer && device.timer.failed) {
+    const what = device.timer.action === "on" ? "ON" : "OFF";
+    return `
+      <p class="timer-now">The timer did <strong>not</strong> turn the unit ${what} at ${esc(device.timer.fire_at_local)}. Check the unit.</p>
+      <button type="button" class="btn" data-action="timer-cancel" data-device="${index}">Dismiss</button>`;
+  }
   if (device.timer) {
     const actionLabel = device.timer.action === "on" ? "ON" : "OFF";
     // The clock time (HH:MM) is computed server-side (fire_at_local): do NOT compute it from the client-side Date here.
@@ -657,6 +687,7 @@ function renderSheet() {
   $("#sheet-body").innerHTML = sheetState.type === "timer"
     ? renderTimerSheet(device, sheetState.index)
     : renderAdvSheet(device, sheetState.index);
+  lockOffline();
 }
 
 const sheetEl = $("#sheet");
@@ -1246,6 +1277,8 @@ function renderAll() {
   if (loaded) {
     renderPicker();
     $("#devices").innerHTML = devicesHtml();
+    lockOffline();
+    $("[data-action='all-off']").disabled = !devicesCache.some((d) => d.online && d.power);
     renderUsage();
     renderSheet();
   }
@@ -1343,11 +1376,32 @@ async function loadUsage() {
   renderUsage();
 }
 
+// Offline units cannot take commands. The timer button stays usable so a timer can be seen or cancelled.
+function lockOffline() {
+  devicesCache.forEach((d) => {
+    if (d.online) return;
+    document.querySelectorAll(`#devices .panel[data-puid="${CSS.escape(d.puid)}"] button:not([data-sheet="timer"])`).forEach((b) => { b.disabled = true; });
+  });
+  if (sheetState && sheetState.type !== "tariff" && devicesCache[sheetState.index]?.online === false) {
+    document.querySelectorAll('#sheet-body button:not([data-action="timer-cancel"]), #sheet-body select, #sheet-body input').forEach((el) => { el.disabled = true; });
+  }
+}
+
+async function allOff() {
+  clearCmdError();
+  const offline = devicesCache.filter((d) => !d.online).map((d) => d.name);
+  const running = devicesCache.map((d, i) => [d, i]).filter(([d]) => d.online && d.power);
+  const sent = running.map(([, i]) => sendUpdate(i, { power: false }, { power: false }));
+  await Promise.all(sent);
+  if (offline.length) showCmdError(`${offline.join(", ")}: offline, so not switched off.`);
+}
+
 async function sendUpdate(index, optimisticPatch, body) {
   // Tunjuk perubahan serta-merta (status cloud lambat beberapa saat), hantar, lalu segerak semula.
+  clearCmdError();
   Object.assign(devicesCache[index], optimisticPatch);
   renderAll();
-  const puid = devicesCache[index].puid;
+  const { puid, name } = devicesCache[index];
   try {
     await fetchJSON(`/api/devices/${puid}/set`, {
       method: "POST",
@@ -1355,7 +1409,7 @@ async function sendUpdate(index, optimisticPatch, body) {
       body: JSON.stringify(body),
     });
   } catch (err) {
-    setStatus(`Could not send command: ${err.message}`, true);
+    showCmdError(`${name}: command not sent. ${err.message}.`);
   }
   setTimeout(loadDevices, 4000);
 }
@@ -1409,7 +1463,8 @@ async function setTimer(index, minutes) {
     closeSheet();
     renderAll();
   } catch (err) {
-    setStatus(`Could not set timer: ${err.message}`, true);
+    closeSheet();
+    showCmdError(`Could not set the timer. ${err.message}.`);
   }
 }
 
@@ -1421,7 +1476,8 @@ async function cancelTimer(index) {
     closeSheet();
     renderAll();
   } catch (err) {
-    setStatus(`Could not cancel timer: ${err.message}`, true);
+    closeSheet();
+    showCmdError(`Could not cancel the timer. ${err.message}.`);
   }
 }
 
@@ -1433,6 +1489,8 @@ document.addEventListener("click", (e) => {
   const action = btn.dataset.action;
 
   if (action === "sheet-close") { closeSheet(); return; }
+  if (action === "dismiss-error") { clearCmdError(); return; }
+  if (action === "all-off") { allOff(); return; }
   if (action === "set-range") { switchRange(btn.dataset.range); return; }
   if (action === "drill") {
     // Year -> Month -> Day
