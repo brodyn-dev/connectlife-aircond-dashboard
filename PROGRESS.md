@@ -4,48 +4,52 @@
 
 ## Status semasa
 
-- **Repo PUBLIC** (MIT) sejak 2026-12-16, ada README + screenshot. Sejarah git ditulis semula sekali untuk tukar emel pengarang kepada noreply GitHub; jangan commit dengan emel peribadi. Komen kod dalam English; PROGRESS.md/CLAUDE.md kekal Melayu.
-- **Siap & berfungsi.** Flask dashboard di `127.0.0.1:5000`, auto-start melalui Startup folder Windows (perlu log masuk Windows) + watchdog (task "ConnectLife Watchdog", tiap 2 minit) yang restart server kalau port 5000 mati. Kod dah di-push ke GitHub (`main`).
-- **Akses fon:** PWA melalui Tailscale Serve (`https://<machine>.<tailnet>.ts.net/`, tailnet sahaja). Tailscale mesti ON pada fon; PC mesti hidup dan log masuk.
-- **UI:** tab Control | Usage, teks Inggeris, gaya Delivo gelap + aksen kuning, `sloplint --scope app` bersih. Kawalan padat satu skrin (Mode, Fan, Eco/Quiet/Turbo, Timer, More).
-- **Usage:** logger SQLite (`usage.db`, tiap minit, disimpan di `%LOCALAPPDATA%\ConnectLife`, bukan OneDrive) → range **Day | Month | Year** dengan drill-down Year → Month → Day dan pautan naik balik. Day: jam 24 jam (suhu bilik vs sasaran, masa ON, sesi, status live hari ini). Month/Year: jam buka, Energy/Cost/Rate dan graf suhu purata. Rekod bermula 2026-12-16.
-- **Dokumentasi:** README dan CLAUDE.md dikemas kini mengikut fungsi Day, drill-down dan lokasi data baru. Screenshot README (`docs/screenshots/`) sudah diambil semula 2026-12-19: Control = keadaan sebenar; Day dan Month = **data janaan** (bukan data sebenar, ditandakan dalam README).
-- **Anggaran kos:** kadar lalai 44.43 sen/kWh = kadar asas, **disahkan dengan bil TNB sebenar (Nov 2026)**: tenaga 27.03 + kapasiti 4.55 + rangkaian 12.85. Bil tunjuk rebat EEI −22.5 sen/kWh (berperingkat ikut kWh) menjadikan purata sebenar ±22 sen/kWh untuk rumah ini (276 kWh = RM60.55); AFA, SST 8% dan caj runcit hanya >800 kWh. Kadar user ditetapkan ke 21.9 sen dalam `tariff.json` (gitignored). Lalai repo kekal 44.43 dengan nota EEI dalam app. Boleh ubah dalam app, `tariff.json`. Living room tiada data arus → anggaran kasar daripada Office.
+- **Siap & berfungsi.** Flask di `127.0.0.1:5000`; auto-start melalui Startup folder + watchdog (task "ConnectLife Watchdog", tiap 2 minit). Semua kod dah di-push (`main`). Repo **PUBLIC** (MIT).
+- **Akses fon:** `aircond.<domain user>` melalui Cloudflare Tunnel + Access (PWA, login kod emel), tak perlu Tailscale. PC mesti hidup dan log masuk Windows. Tailscale masih boleh jadi laluan kedua.
+- **Control:** pada fon, kad status + butang power setiap unit, satu panel untuk unit dipilih, butang "All off". Desktop: dua panel sebelah-menyebelah.
+- **Usage:** hanya dua baris pilihan (Day | Month | Year + tarikh), semua unit dipapar terus. Day tunjuk jawapan dulu (masa ON, anggaran RM). Month bermula dengan **Bill watch**, heatmap dan carta dilipat pada fon. Rekod bermula 2026-12-16.
+- **Anggaran kos:** kadar 21.9 sen/kWh (purata bil TNB Nov 2026, `tariff.json`, gitignored) dan `bill_kwh` 276 disimpan di situ. Lalai repo kekal 44.43 (kadar asas, sebelum rebat EEI). kWh = had atas (V×A); Living room tiada data arus, anggaran kasar daripada Office.
+- **Dokumentasi:** README + empat screenshot (desktop dan fon) guna **data janaan**, diambil semula 2026-12-25 dengan `%USERPROFILE%\ConnectLife-backup\shots.py` (arg: folder projek, folder kerja).
 
 ## Keputusan tetap
 
-- Server **kekal bind 127.0.0.1**. Tiada login pada dashboard, jadi jangan bind 0.0.0.0. Akses jauh hanya melalui Tailscale.
+- Server **kekal bind 127.0.0.1**. Tiada login pada dashboard: akses jauh hanya Tailscale, atau Cloudflare Tunnel **dengan Access** (satu emel). Jangan Funnel, jangan 0.0.0.0.
+- **UI ringkas:** kurangkan filter dan klik, jawapan dulu, butiran dilipat. Jangan tambah tanpa buang atau lipat sesuatu (user: 2026-12-25).
+- **Tanya user dulu sebelum pilih struktur/navigasi UI** (tunjuk mockup).
+- **Monitoring fokus jimat bil** (kos sebulan, bahagian bil, larian panjang), bukan graf tambahan.
 - **Jangan run `tailscale cert`** dalam folder projek (OneDrive akan sync kunci peribadi).
 - Jam timer (HH:MM) dikira **server-side** (`fire_at_local`), bukan JS klien: browser privasi spoof timezone ke UTC.
 - `index.html` dihantar `Cache-Control: no-store`; service worker hanya cache font/ikon, **bukan** `/` atau `/api`.
-- Logger: jurang >150s antara sampel tak dikira ON atau OFF; kWh = voltan × arus tanpa faktor kuasa (had atas). Living room ditanda "(rough)".
-- Kadar tarif lalai tak termasuk AFA, SST, EEI, KWTBB, caj runcit. Jangan reka kadar; sahkan dengan bil user.
-- **Data runtime (`usage.db`, `dashboard.log`) di `%LOCALAPPDATA%\ConnectLife`** (override `CONNECTLIFE_DATA_DIR`): OneDrive tak boleh sync SQLite yang terbuka (WAL/SHM terkunci). Jangan alih balik ke folder projek.
-- **Paras Usage ikut range:** Year = bulan, Month = hari, Day = jam/sesi (label, statistik dan jadual). Klik bar hanya *memilih*; navigasi turun guna butang "Open day/month →" dan pautan jadual.
-- **Tanya user dulu sebelum pilih struktur/navigasi UI** (pelajaran 2026-12-19: tab Day berasingan dibuat tanpa tanya, kemudian dipindah masuk Usage).
-- UI Inggeris; kekalkan lint Hallmark bersih. Git: email repo-local noreply; push hanya bila user minta (atau tamat sesi).
+- Logger: jurang >150s antara sampel tak dikira ON atau OFF; kWh = voltan × arus tanpa faktor kuasa.
+- Jangan reka kadar tarif; sahkan dengan bil user.
+- **Data runtime (`usage.db`, `dashboard.log`) di `%LOCALAPPDATA%\ConnectLife`** (override `CONNECTLIFE_DATA_DIR`): OneDrive tak boleh sync SQLite yang terbuka. Jangan alih balik.
+- UI Inggeris; lint Hallmark kekal bersih. Git: email repo-local noreply; push hanya bila user minta atau tamat sesi. Alamat awam sebenar jangan masuk repo.
 
 ## Isu terbuka
 
 | Isu | Keadaan |
 |---|---|
-| Salinan lama `usage.db` masih ada dalam folder peribadi app Claude | Dah digabung (lihat log 2026-12-25). Shell dalam sesi Claude **nampak salinan lama ini**, bukan database sebenar; semak data guna API `localhost:5000` atau Terminal panel |
-| Service worker gagal didaftar dalam Browser pane Claude | Mungkin had pane; belum disahkan dalam Brave/Chrome sebenar |
-| Aircond dihidupkan guna remote asal ikut direkod? | Jangkaan ya (cloud laporkan keadaan sebenar); belum diuji |
-| Dashboard tak start jika PC tersangkut di skrin login | Startup folder dan watchdog jalan lepas login sahaja |
-| Punca server mati senyap 2026-12-20 22:24 | Tak diketahui; watchdog restart dalam ≤2 minit. Semak `watchdog.log` untuk kekerapan |
-| Bulan/tahun lepas kosong | Normal, data bermula 2026-12-16; tak boleh diisi semula |
-| `summary()` baca semua baris mentah dalam tempoh | Pertimbang jadual ringkasan harian bila data besar (±500k baris/tahun) |
-| Anggaran kasar Living room | Boleh meleset ±15–30%; banding hari/hari sahaja |
-| Fail kunci `tailscale cert` pernah wujud dalam folder OneDrive | Dipadam segera, tak pernah di-commit; risiko rendah |
-| Satu commit lama ada nama hos Tailscale; mesej commit lama Melayu | Dibiarkan; tulis semula sejarah lagi hanya jika user mahu |
-| `usage.db` tak lagi di-backup OneDrive | Salin berkala ke tempat selamat jika sejarah penting (data bermula 2026-12-16) |
-| URL tak simpan range/tarikh (refresh kembali ke Month semasa) | Boleh tambah hash `#usage/day/2026-12-17` jika mahu pautan boleh dikongsi |
-| Belum diuji: hari dengan banyak sesi ON; pemilih tarikh Day pada Safari/iOS; start sendiri selepas reboot dengan lokasi data baru | Uji bila ada peluang |
-| Purata suhu harian sembunyikan turun-naik; `room_temp` ialah sensor dalaman unit (anggaran) | Had diketahui, dinyatakan dalam README dan app |
+| Belum diuji pada aircond sebenar: butang power pada kad, All off, timer | Diuji dengan cloud palsu sahaja |
+| Tunnel Cloudflare hidup sendiri selepas reboot | Belum diuji; sepatutnya ±2 minit selepas log masuk |
+| Bill watch masih anggaran awal | Data penuh baru beberapa hari; banding dengan bil bulan sama bila ada. Tukar `bill_kwh` bila bil baru sampai |
+| PC mesti hidup | Pilihan lain (Pi/mini PC, Workers) dibincang, belum diputuskan |
+| Salinan lama `usage.db` dalam folder peribadi app Claude | Dah digabung. Shell dalam sesi Claude **nampak salinan lama**; semak data guna API `localhost:5000` atau Terminal panel. Jangan start `app.py` dari sesi Claude |
+| Service worker gagal didaftar dalam Browser pane Claude | Mungkin had pane |
+| Aircond dihidupkan guna remote asal ikut direkod? | Jangkaan ya; belum diuji |
+| Dashboard tak start jika PC tersangkut di skrin login | Startup dan watchdog jalan lepas login sahaja |
+| Punca server mati senyap 2026-12-20 | Tak diketahui; watchdog restart dalam ≤2 minit |
+| `summary()` baca semua baris mentah dalam tempoh | Pertimbang jadual ringkasan harian bila data besar |
+| Anggaran kasar Living room | Boleh meleset ±15–30% |
+| `usage.db` tak di-backup OneDrive | Salin berkala jika sejarah penting |
+| URL tak simpan range/tarikh | Refresh kembali ke Day hari ini |
+| Fail kunci `tailscale cert` pernah wujud dalam OneDrive; satu commit lama ada nama hos Tailscale | Risiko rendah, dibiarkan |
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-25 — Tamat sesi
+
+Akses fon tanpa Tailscale, semakan keselamatan untuk proxy, Control dan Usage diringkaskan, Bill watch, screenshot baru; semua di-push (akhir `60405c8` sebelum commit nota ini). Maklum balas user di akhir: rupa sekarang "baru ngam".
 
 ## 2026-12-25 — Month dipendekkan
 
@@ -57,7 +61,7 @@ Heatmap dan carta harian/suhu dalam Month dilipat (terbuka lalai di desktop ≥8
 
 ## 2026-12-25 — Kad "Bill watch" atas Month
 
-**Keputusan user:** monitoring fokus jimat bil. Kad atas Month: anggaran sebulan penuh ikut purata hari direkod penuh (≥90%, bukan hari ini), bahagian daripada kWh bil terakhir (`bill_kwh` dalam `tariff.json`, diisi di sheet Rate), "kalau unit paling kerap dikurangkan 6 j sehari" (hanya jika ≥8 j/hari), dan larian terpanjang (`longest_run` dalam `/api/usage?month=`, merentas tengah malam). Anggaran had atas (V×A). **Diuji:** 390px, API tarif pada fail sementara, sloplint. **Belum:** kWh bil belum diisi user; anggaran belum dibanding dengan bil bulan yang sama.
+**Keputusan user:** monitoring fokus jimat bil. Kad atas Month: anggaran sebulan penuh ikut purata hari direkod penuh (≥90%, bukan hari ini), bahagian daripada kWh bil terakhir (`bill_kwh` dalam `tariff.json`, diisi di sheet Rate), "kalau unit paling kerap dikurangkan 6 j sehari" (hanya jika ≥8 j/hari), dan larian terpanjang (`longest_run` dalam `/api/usage?month=`, merentas tengah malam). Anggaran had atas (V×A). **Diuji:** 390px, API tarif pada fail sementara, sloplint. kWh bil Nov (276) diisi atas permintaan user. **Belum:** anggaran belum dibanding dengan bil bulan yang sama.
 
 ## 2026-12-25 — Kad unit (Control) dan Day diringkaskan
 
@@ -65,7 +69,7 @@ Heatmap dan carta harian/suhu dalam Month dilipat (terbuka lalai di desktop ≥8
 
 ## 2026-12-25 — Akses `aircond.example.com` (Cloudflare Tunnel + Access) hidup
 
-**Keputusan user:** akses fon tanpa Tailscale; Workers dikaji kemudian (PC masih mesti hidup). **Siap:** Access app (emel user sahaja, One-time PIN); tunnel locally-managed `aircond-pc` + DNS; `cloudflared.exe`, `aircond.yml`, credential di `%USERPROFILE%\.cloudflared` (luar repo); cloudflared semak JWT Access (`access.required`); `watchdog.ps1` hidupkan tunnel (tanpa admin, bermula selepas log masuk). Code: tolak POST/DELETE rentas laman, manifest `crossorigin`, mesej "Sign-in expired", SW tak cache redirect/ralat. **Diuji:** 403 rentas laman; `/`, `/api/devices`, `/sw.js`, manifest → 302 ke login Access; connector aktif. **Disahkan user:** login dari fon berjaya. **Belum:** tunnel lama `aircond` (token pernah terdedah dalam screenshot, tiada route) tunggu user setuju padam. Perubahan belum di-commit.
+**Keputusan user:** akses fon tanpa Tailscale; Workers dikaji kemudian (PC masih mesti hidup). **Siap:** Access app (emel user sahaja, One-time PIN); tunnel locally-managed `aircond-pc` + DNS; `cloudflared.exe`, `aircond.yml`, credential di `%USERPROFILE%\.cloudflared` (luar repo); cloudflared semak JWT Access (`access.required`); `watchdog.ps1` hidupkan tunnel (tanpa admin, bermula selepas log masuk). Code: tolak POST/DELETE rentas laman, manifest `crossorigin`, mesej "Sign-in expired", SW tak cache redirect/ralat. **Diuji:** 403 rentas laman; `/`, `/api/devices`, `/sw.js`, manifest → 302 ke login Access; connector aktif. **Disahkan user:** login dari fon berjaya. Tunnel lama `aircond` (token pernah terdedah dalam screenshot) dipadam dengan persetujuan user.
 
 ## 2026-12-25 — Control: lima isu dibaiki + butang All off
 
