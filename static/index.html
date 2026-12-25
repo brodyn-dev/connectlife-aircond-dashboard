@@ -88,14 +88,26 @@
 
   /* ===== Pilih unit ===== */
   .picker { max-width: 520px; margin-left: auto; margin-right: auto; display: flex; gap: 0.5rem; margin-bottom: 1rem; overflow-x: auto; scrollbar-width: none; }
-  .picker button {
+  .picker > button {
     flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 1.25rem; border-radius: 999px;
     border: 1px solid var(--line-strong); background: transparent; color: var(--text);
     font: 500 0.95rem var(--sans); cursor: pointer; white-space: nowrap;
   }
-  .picker button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .picker > button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
   .picker .off { color: var(--danger); font-weight: 400; margin-left: 0.4rem; }
-  .picker button[aria-pressed="true"] .off { color: var(--accent-ink); }
+  .picker > button[aria-pressed="true"] .off { color: var(--accent-ink); }
+
+  /* Control view on phones: one card per unit, with its state and its own power button */
+  .unit-card { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 0.4rem; padding: 0.375rem 0.5rem 0.375rem 0; color: var(--text); background: var(--panel); border: 2px solid var(--line); border-radius: 20px; }
+  .unit-card.sel { border-color: var(--text); }
+  .unit-card .pick { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 0 0 0 0.85rem; border: 0; border-radius: 18px; background: transparent; color: var(--text); font-family: var(--sans); text-align: left; cursor: pointer; }
+  .unit-card .u-name { display: block; font-size: 0.95rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .unit-card .u-state { display: block; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .unit-card .u-state.on { color: var(--accent); }
+  .unit-card .u-state.off-line { color: var(--danger); }
+  .unit-card .power { flex: none; width: 2.75rem; height: 2.75rem; }
+  .unit-card .power:disabled { opacity: 0.45; cursor: not-allowed; }
+  @media (max-width: 859px) { body:has(#devpick .unit-card) #devices :is(.power, .badge) { display: none; } }  /* the cards already carry both */
 
   /* ===== Panel kawalan ===== */
   .panel {
@@ -249,7 +261,7 @@
   .hm b { grid-column: span 6; font-weight: 400; margin-top: 0.25rem; }
   .hm-key { width: 14px; height: 10px; border-radius: 2px; }
   .hm-none { background: repeating-linear-gradient(135deg, var(--line-strong) 0 1px, transparent 1px 4px); }
-  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.5rem; font-size: var(--label); color: var(--muted); }
+  .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 1rem; margin-bottom: 0.5rem; font-size: var(--label); color: var(--muted); }
   .chart-wrap { display: flex; gap: 0.375rem; align-items: flex-start; }
   .y-axis { flex: 0 0 auto; position: relative; width: 1.75rem; height: 140px; font-size: 0.6875rem; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
   .y-axis span { position: absolute; right: 0; transform: translateY(-50%); }
@@ -303,8 +315,10 @@
     width: 100%; min-height: 44px; padding: 0.5rem 1.1rem; border-radius: 999px; color-scheme: dark;
     border: 1px solid var(--line-strong); background-color: var(--panel-2); color: var(--text); font: 400 0.95rem var(--sans); cursor: pointer;
   }
-  .day-now { margin-top: 0.25rem; font-size: 0.95rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .day-now b { color: var(--text); font-weight: 600; }
+  .day-head { margin-top: 0.75rem; font-size: 1.5rem; font-weight: 300; line-height: 1.25; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+  .day-head span { display: block; color: var(--accent); }
+  .day-facts { margin-top: 0.35rem; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .timeline { margin: 1rem 0 0.75rem; }
   .day-chart { position: relative; margin-left: 2.125rem; }  /* 1.75rem axis + 0.375rem gap, same columns as the other charts */
   .day-chart .y-axis { position: absolute; left: -2.125rem; top: 0; }
   .day-chart .tarea { height: 140px; }
@@ -436,6 +450,7 @@ let usageRange = "day";     // Usage opens on Day (today); Month and Year are on
 let usageMeta = null;       // { today, recording_since } dari respons terakhir
 let usageTableOpen = false;
 let usageNoteOpen = false;
+let dayDetailOpen = matchMedia("(min-width: 860px)").matches;   // wide screens have room for the chart
 let sheetState = null;      // { type: "timer" | "adv", index }
 let chartScroll = null;       // chart scroll position, ONLY if the user scrolled it themselves
 
@@ -541,7 +556,7 @@ function renderPanel(device, index) {
           <div class="ident-row"><h2>${esc(device.name)}</h2>${online}</div>
           <p class="sub"><span class="state ${device.power ? "on" : ""}">${device.power ? "ON" : "OFF"}</span><span>Room ${device.current_temp ?? "—"}°C</span>${humidity}</p>
         </div>
-        <button type="button" class="power" data-action="power" data-device="${index}" aria-pressed="${device.power}" aria-label="Power ${esc(device.name)}, currently ${device.power ? "ON" : "OFF"}">${ICON_POWER}</button>
+        <button type="button" class="power" data-action="power" data-field="panel" data-device="${index}" aria-pressed="${device.power}" aria-label="Power ${esc(device.name)}, currently ${device.power ? "ON" : "OFF"}">${ICON_POWER}</button>
       </div>
       ${faultBox}
       ${device.online ? "" : `<p class="offline-note">This unit is offline, so commands cannot be sent.</p>`}
@@ -578,9 +593,20 @@ function devicesHtml() {
   return devicesCache.map(renderPanel).join("");
 }
 
+function unitCard(d, i) {
+  const state = !d.online ? "Offline"
+    : d.power ? `ON · ${d.target_temp ?? "—"}°C`
+    : `OFF · room ${d.current_temp ?? "—"}°C`;
+  return `<div class="unit-card ${i === selDev ? "sel" : ""}">
+    <button type="button" class="pick" data-action="pick-dev" data-device="${i}" aria-pressed="${i === selDev}"><span class="u-name">${esc(d.name)}</span><span class="u-state ${!d.online ? "off-line" : d.power ? "on" : ""}">${state}</span></button>
+    <button type="button" class="power" data-action="power" data-field="card" data-device="${i}" aria-pressed="${d.power}" aria-label="Power ${esc(d.name)}, currently ${d.power ? "ON" : "OFF"}" ${d.online ? "" : "disabled"}>${ICON_POWER}</button>
+  </div>`;
+}
+
 function renderPicker() {
   const el = $("#devpick");
   if (devicesCache.length < 2) { el.innerHTML = ""; return; }
+  if (view === "control") { el.innerHTML = devicesCache.map(unitCard).join(""); return; }
   el.innerHTML = devicesCache.map((d, i) =>
     `<button type="button" data-action="pick-dev" data-device="${i}" aria-pressed="${i === selDev}">${esc(d.name)}${d.online ? "" : '<span class="off">offline</span>'}</button>`
   ).join("");
@@ -1019,12 +1045,6 @@ function renderDay() {
 
 function dayPanel(dev, active) {
   const isToday = dayData.date === dayData.today;
-  const live = isToday ? devicesCache.find((d) => d.puid === dev.puid) : null;
-  const liveHtml = live
-    ? `<p class="day-now" role="status">Now: ${!live.online ? "<b>Offline</b>" : live.power
-        ? `<b>On</b>, ${esc(OPTION_LABELS.mode[live.mode] || live.mode || "")}, target ${live.target_temp ?? "—"}°C` : "<b>Off</b>"}${live.online && live.current_temp != null ? `, room ${live.current_temp}°C` : ""}</p>`
-    : "";
-
   let kwh = dev.est_kwh;
   let tag = "est.";
   if (kwh === null && dev.on_s > 0) {
@@ -1032,15 +1052,18 @@ function dayPanel(dev, active) {
     if (f !== null) { kwh = dev.on_s * f; tag = "rough"; }
   }
   const none = dev.recorded_s === 0;
-  const stats = [
-    ["On time", none ? "—" : fmtDur(dev.on_s)],
-    ["Sessions", none ? "—" : String(dev.sessions.length)],
-    [`Energy (${tag})`, kwh === null ? "n/a" : `${kwh.toFixed(2)}<small> kWh</small>`],
-    [`Cost (${tag})`, kwh === null || !tariff ? "n/a" : rm(kwh)],
-    ["Avg room", dev.avg_room === null ? "—" : `${dev.avg_room.toFixed(1)}<small> °C</small>`],
-    ["Avg target", dev.avg_target === null ? "—" : `${dev.avg_target.toFixed(1)}<small> °C</small>`],
+  const headline = none ? "Nothing recorded" : dev.on_s > 0
+    ? `On for ${fmtDur(dev.on_s)}${isToday ? " today" : ""}`
+    : `Not on ${isToday ? "today" : "this day"}`;
+  const cost = dev.on_s > 0 && kwh !== null && tariff ? `about ${rm(kwh)}` : "";
+  const facts = none ? [] : [
+    kwh === null ? "Energy n/a" : `${kwh.toFixed(2)} kWh (${tag})`,
+    `${dev.sessions.length} session${dev.sessions.length === 1 ? "" : "s"}`,
+    `recorded ${fmtDur(dev.recorded_s)}`,
   ];
-
+  const temps2 = [["Avg room", dev.avg_room], ["Avg target", dev.avg_target]]
+    .filter(([, v]) => v !== null).map(([k, v]) => `${k} ${v.toFixed(1)} °C`).join(" · ");
+  let strip = "";
   let chart;
   if (!dev.buckets.length) {
     chart = `<p class="temp-empty">No data recorded for this day (before the logger started, or the PC was off).</p>`;
@@ -1072,6 +1095,9 @@ function dayPanel(dev, active) {
     const nowX = dayData.now_min !== null ? dayData.now_min / 5 : null;
     const label = `${fmtDate(dayData.date)}: room and target temperature through the day, with the times the unit was on. Sessions are listed below.`;
     const tick = (h) => `<span style="left:${(h / 24) * 100}%">${h}:00</span>`;
+    const times = dev.sessions.map((s) => `${s.start} to ${s.ongoing ? "now" : s.end}`).join(", ");
+    strip = `<div class="timeline"><div class="onstrip" role="img" aria-label="${times ? `On ${times}` : "Not on"}"><svg viewBox="0 0 ${B} 1" preserveAspectRatio="none"><g fill="var(--accent)" shape-rendering="crispEdges">${rects.map((r) => `<rect ${r} y="0" height="1"/>`).join("")}</g></svg></div>
+      <div class="xaxis" aria-hidden="true">${[0, 6, 12, 18, 24].map(tick).join("")}</div></div>`;
     chart = `
       <p class="legend" aria-hidden="true">
         <span><svg width="22" height="8" viewBox="0 0 22 8"><line x1="1" y1="4" x2="21" y2="4" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/></svg>Room</span>
@@ -1087,7 +1113,6 @@ function dayPanel(dev, active) {
             <path class="t-pts-target" d="${pts("target")}"/><path class="t-pts-room" d="${pts("room")}"/>
           </svg>
         </div>
-        <div class="onstrip" aria-hidden="true"><svg viewBox="0 0 ${B} 1" preserveAspectRatio="none"><g fill="var(--accent)" shape-rendering="crispEdges">${rects.map((r) => `<rect ${r} y="0" height="1"/>`).join("")}</g></svg></div>
         <div class="xaxis" aria-hidden="true">${[0, 6, 12, 18, 24].map(tick).join("")}</div>
       </div>`;
   }
@@ -1107,11 +1132,14 @@ function dayPanel(dev, active) {
   return `
     <div class="usage-panel" ${active}>
       <h2>${esc(dev.name)}</h2>
-      ${liveHtml}
-      <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-      <div class="chart-head"><span>${isToday ? "Today" : fmtDate(dayData.date)}, 5-minute averages</span>${none ? "" : `<span>Recorded ${fmtDur(dev.recorded_s)}</span>`}</div>
+      <p class="day-head">${headline}${cost ? `<span>${cost}</span>` : ""}</p>
+      ${facts.length ? `<p class="day-facts">${facts.join(" · ")}</p>` : ""}
+      ${strip}
+      ${none ? `<p class="temp-empty">No data recorded for this day (before the logger started, or the PC was off).</p>` : `
+      <details class="raw" data-panel="day-detail" ${dayDetailOpen ? "open" : ""}><summary>Temperature and sessions</summary>
+      <div class="chart-head"><span>5-minute averages</span><span>${temps2}</span></div>
       ${chart}
-      <div class="temp-section">${sessions}</div>
+      <div class="temp-section">${sessions}</div></details>`}
       <details class="raw" data-panel="usage-note" ${usageNoteOpen ? "open" : ""}><summary>How is this calculated?</summary>
       <p class="chart-note">Each point is a 5-minute average from status recorded every minute. Room temperature is the unit's own sensor and is shown while the unit is off too (then it is simply the room); target is shown only while it is on. A break in a line means nothing was recorded (PC off or dashboard not running). A session that runs past midnight is split at 00:00. Avg room and avg target cover the time the unit was on only.${tag === "rough" && kwh !== null ? " This unit reports no electrical data, so its energy is a rough guess scaled from the other unit." : ""}</p></details>
     </div>`;
@@ -1577,6 +1605,7 @@ document.addEventListener("toggle", (e) => {
   if (el.dataset.panel === "raw") rawOpen = el.open;
   else if (el.dataset.panel === "usage-table") usageTableOpen = el.open;
   else if (el.dataset.panel === "usage-note") usageNoteOpen = el.open;
+  else if (el.dataset.panel === "day-detail") dayDetailOpen = el.open;
 }, true);
 
 if ("serviceWorker" in navigator) {

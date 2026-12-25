@@ -47,6 +47,10 @@
 
 ## Log Round
 
+## 2026-12-25 — Kad unit (Control) dan Day diringkaskan
+
+**Keputusan user (lepas mockup):** pada fon (<860px), tab nama unit dalam Control diganti kad status + butang power setiap unit; Usage > Day tunjuk jawapan dulu ("On for X", anggaran RM, jalur masa ON), suhu + jadual sesi dilipat dalam "Temperature and sessions" (terbuka secara lalai di desktop). Baris "Now:" dan grid 6 statistik dalam Day dibuang. Month/Year tak diubah. **Diuji:** 390px dan 1280px, pilih kad, rupa offline (disimulasi), sloplint bersih. **Belum diuji:** tekan power pada kad dengan aircond sebenar. Preset dan perbandingan tempoh ditangguh (Fasa 2/3).
+
 ## 2026-12-25 — Akses `aircond.example.com` (Cloudflare Tunnel + Access) hidup
 
 **Keputusan user:** akses fon tanpa Tailscale; Workers dikaji kemudian (PC masih mesti hidup). **Siap:** Access app (emel user sahaja, One-time PIN); tunnel locally-managed `aircond-pc` + DNS; `cloudflared.exe`, `aircond.yml`, credential di `%USERPROFILE%\.cloudflared` (luar repo); cloudflared semak JWT Access (`access.required`); `watchdog.ps1` hidupkan tunnel (tanpa admin, bermula selepas log masuk). Code: tolak POST/DELETE rentas laman, manifest `crossorigin`, mesej "Sign-in expired", SW tak cache redirect/ralat. **Diuji:** 403 rentas laman; `/`, `/api/devices`, `/sw.js`, manifest → 302 ke login Access; connector aktif. **Disahkan user:** login dari fon berjaya. **Belum:** tunnel lama `aircond` (token pernah terdedah dalam screenshot, tiada route) tunggu user setuju padam. Perubahan belum di-commit.
