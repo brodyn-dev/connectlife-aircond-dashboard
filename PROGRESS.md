@@ -47,6 +47,10 @@
 
 ## Log Round
 
+## 2026-12-25 — Month dipendekkan
+
+Heatmap dan carta harian/suhu dalam Month dilipat (terbuka lalai di desktop ≥860px). Year tak diubah.
+
 ## 2026-12-25 — Filter Usage dipotong
 
 **Keputusan user:** terlalu banyak filter. Dalam Usage: tab unit dibuang (dua unit dipapar terus) dan pautan "naik" dibuang; butang Month/Year kini bawa pilihan hari/bulan asal. Tinggal Day|Month|Year + tarikh. Kesan: Month pada fon jadi panjang (±3400px).

@@ -340,6 +340,7 @@
   .temp-empty { margin: 0.5rem 0; font-size: 0.875rem; color: var(--muted); }
   .chart-note { margin-top: 0.75rem; font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
   .usage-panel details.raw { margin-top: 1rem; }
+  .stats + details.raw, .usage-panel .stats + details.raw { border-top: 0; margin-top: -1.25rem; }   /* the stats already draw the line */
   .table-wrap { overflow-x: auto; }
   .usage-table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; margin-top: 0.5rem; }
   .usage-table th { text-align: left; font-weight: 400; font-size: var(--label); color: var(--muted); padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--line-strong); }
@@ -454,6 +455,8 @@ let usageRange = "day";     // Usage opens on Day (today); Month and Year are on
 let usageMeta = null;       // { today, recording_since } dari respons terakhir
 let usageTableOpen = false;
 let usageNoteOpen = false;
+let heatmapOpen = matchMedia("(min-width: 860px)").matches;
+let monthChartsOpen = heatmapOpen;
 let dayDetailOpen = matchMedia("(min-width: 860px)").matches;   // wide screens have room for the chart
 let sheetState = null;      // { type: "timer" | "adv", index }
 let chartScroll = null;       // chart scroll position, ONLY if the user scrolled it themselves
@@ -995,8 +998,8 @@ function housePanel() {
       <h2>Whole house, ${monthLabel(pickedMonth())}</h2>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
       ${note}
-      <div class="chart-head"><span>When each unit was on, day by hour</span></div>
-      ${maps}
+      <details class="raw" data-panel="heatmap" ${heatmapOpen ? "open" : ""}><summary>When each unit was on</summary>
+      ${maps}</details>
     </section>`;
 }
 
@@ -1306,6 +1309,7 @@ function usagePanel(dev, active) {
       <h2>${esc(dev.name)}</h2>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}
         <div><dt>Rate</dt><dd>${tariff ? `<button type="button" class="rate-btn" data-action="open-sheet" data-sheet="tariff" data-device="0" aria-label="Edit electricity rate, currently ${tariff.sen_per_kwh} sen per kilowatt-hour">${tariff.sen_per_kwh}<small> sen/kWh</small></button>` : "—"}</dd></div></dl>
+      ${usageRange === "month" ? `<details class="raw" data-panel="month-charts" ${monthChartsOpen ? "open" : ""}><summary>Daily hours and temperature</summary>` : ""}
       <div class="chart-head"><span>${heading}</span></div>
       <p class="legend" aria-hidden="true"><span><i class="swatch-partial"></i>Striped: partly recorded or still running</span></p>
       <div class="chart-wrap">
@@ -1319,6 +1323,7 @@ function usagePanel(dev, active) {
         ${tempChart}
         <p class="chart-detail" aria-live="polite">${tempDetail}</p>
       </div>
+      ${usageRange === "month" ? "</details>" : ""}
       <details class="raw" data-panel="usage-note" ${usageNoteOpen ? "open" : ""}><summary>How is this calculated?</summary>
       <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}. Temperatures are the unit's own readings (room = its built-in sensor) averaged over the time it was on, so a ${unit} without a point means the unit was off.${rough !== null ? " This unit reports no electrical data, so its energy is a rough guess: the other unit's average energy per hour on, scaled by the rated input power on the nameplates (both 1HP inverter). Treat it as indicative only." : hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p></details>
       <details class="raw" data-panel="usage-table" ${usageTableOpen ? "open" : ""}>
@@ -1654,6 +1659,12 @@ document.addEventListener("toggle", (e) => {
   else if (el.dataset.panel === "usage-table") usageTableOpen = el.open;
   else if (el.dataset.panel === "usage-note") usageNoteOpen = el.open;
   else if (el.dataset.panel === "day-detail") dayDetailOpen = el.open;
+  else if (el.dataset.panel === "heatmap") heatmapOpen = el.open;
+  else if (el.dataset.panel === "month-charts") {
+    monthChartsOpen = el.open;
+    // a folded chart has no width, so bring the latest days into view once it opens
+    if (el.open) el.querySelectorAll(".chart-scroll").forEach((sc) => { sc.scrollLeft = chartScroll ?? sc.scrollWidth; });
+  }
 }, true);
 
 if ("serviceWorker" in navigator) {
