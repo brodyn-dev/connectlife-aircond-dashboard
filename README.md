@@ -4,9 +4,13 @@ A small local web app to monitor, control and log usage of Hisense air condition
 
 | Control | Usage: Day | Usage: Month |
 |---|---|---|
-| ![Control tab: two units with temperature, mode, fan speed, Eco, Quiet, Turbo, Timer](docs/screenshots/control-desktop.png) | ![Usage tab, Day range: room and target temperature over 24 hours, when the unit was on, and its on-sessions](docs/screenshots/day-desktop.png) | ![Usage tab, Month range: whole-house cost and energy, a day-by-hour heatmap for each unit, then hours on per day](docs/screenshots/usage-desktop.png) |
+| ![Control tab: two units with temperature, mode, fan speed, Eco, Quiet, Turbo, Timer](docs/screenshots/control-desktop.png) | ![Usage tab, Day range: time on and estimated cost for each unit, then temperature over 24 hours and its on-sessions](docs/screenshots/day-desktop.png) | ![Usage tab, Month range: whole-house cost and energy, a day-by-hour heatmap for each unit, then hours on per day](docs/screenshots/usage-desktop.png) |
 
-The Control screenshot shows live device state. The Day and Month screenshots use **generated sample data**, not real usage. (Real usage stays on your own machine.)
+On a phone, each unit has its own card with its state and power button:
+
+<img src="docs/screenshots/control-phone.png" width="300" alt="Phone view of the Control tab: a card for each unit with a power button, then the selected unit's controls">
+
+All screenshots use **generated sample data**, not real devices or usage. (Real usage stays on your own machine.)
 
 > **Unofficial.** This project is not affiliated with or endorsed by Hisense or ConnectLife. It talks to the ConnectLife cloud through the community library [`connectlife`](https://github.com/oyvindwe/connectlife), which is reverse-engineered and can stop working at any time.
 
