@@ -34,6 +34,7 @@ def _data_dir() -> Path:
 DB_PATH = _data_dir() / "usage.db"
 INTERVAL_S = 60
 MAX_GAP_S = 150  # >2.5 intervals = a gap (PC off / dashboard not running)
+MIN_HOUR_S = 1800  # an hour with less recorded time than this is "unknown" in the heatmap
 
 _started = False
 _start_lock = threading.Lock()
@@ -110,6 +111,17 @@ def _split_by_day(start_ts: float, end_ts: float):
         cur = seg_end
 
 
+def _split_by_hour(start_ts: float, end_ts: float):
+    """Split [start, end) at local clock hours; yield (iso_date, hour, seconds)."""
+    cur = dt.datetime.fromtimestamp(start_ts)
+    end = dt.datetime.fromtimestamp(end_ts)
+    while cur < end:
+        next_hour = cur.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
+        seg_end = min(end, next_hour)
+        yield cur.date().isoformat(), cur.hour, (seg_end - cur).total_seconds()
+        cur = seg_end
+
+
 def _period(month, year, days, today):
     """Return (first day, number of days). month='YYYY-MM' or year='YYYY' (capped at today); default: the last N days."""
     try:
@@ -150,15 +162,24 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
     per_dev: dict[str, dict] = {}
 
     def acc(puid: str, name: str) -> dict:
-        dev = per_dev.setdefault(puid, {"puid": puid, "name": name, "days": {
-            k: {"date": k, "on_s": 0.0, "recorded_s": 0.0, "est_kwh": 0.0, "has_est": False, "modes": {},
-                  "temp_s": 0.0, "target_sum": 0.0, "room_sum": 0.0}
-            for k in date_keys}})
+        dev = per_dev.get(puid)
+        if dev is None:  # build the day slots once per unit, not once per sample
+            dev = per_dev[puid] = {"puid": puid, "name": name, "days": {
+                k: {"date": k, "on_s": 0.0, "recorded_s": 0.0, "est_kwh": 0.0, "has_est": False, "modes": {},
+                    "temp_s": 0.0, "target_sum": 0.0, "room_sum": 0.0,
+                    "hr_on": [0.0] * 24, "hr_rec": [0.0] * 24}
+                for k in date_keys}}
         dev["name"] = name or dev["name"]
         return dev
 
     def add_interval(dev: dict, a: tuple, t0: float, t1: float) -> None:
         _, _, _, online, power, mode, voltage, current_ma, target_temp, room_temp = a
+        if month:  # only the Month view draws the hour-by-day heatmap
+            for day, hour, secs in _split_by_hour(t0, t1):
+                d = dev["days"].get(day)
+                if d is not None:
+                    d["hr_rec"][hour] += secs
+                    d["hr_on"][hour] += secs if online and power else 0.0
         for day, secs in _split_by_day(t0, t1):
             d = dev["days"].get(day)
             if d is None:
@@ -204,6 +225,9 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
                 "avg_target": round(d["target_sum"] / d["temp_s"], 1) if d["temp_s"] else None,
                 "avg_room": round(d["room_sum"] / d["temp_s"], 1) if d["temp_s"] else None,
             })
+            if month:  # share of the recorded part of each hour that the unit was on
+                day_list[-1]["hours"] = [round(on / rec, 2) if rec >= MIN_HOUR_S else None
+                                         for on, rec in zip(d["hr_on"], d["hr_rec"])]
         devices.append({
             "puid": dev["puid"],
             "name": dev["name"],

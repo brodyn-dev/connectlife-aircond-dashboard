@@ -222,6 +222,21 @@
   .stats dd small { font-size: 0.875rem; color: var(--muted); }
   .stats dt { font-size: var(--label); color: var(--muted); }
   .stats dd { font-weight: 300; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  @media (max-width: 420px) { .stats dd { font-size: 1.375rem; } }  /* keeps "117h 48m" on one line on phones */
+  .house { grid-column: 1 / -1; background: var(--panel); border: 1px solid var(--line); border-radius: 28px; padding: 1.25rem; margin-bottom: 1rem; }
+  .house h2 { font-weight: 300; font-size: 1.5rem; letter-spacing: -0.025em; }
+  .house h3 { font-weight: 400; font-size: var(--label); margin: 0 0 0.35rem; }
+  .house-note { margin: -0.5rem 0 1rem; font-size: 0.875rem; color: var(--muted); }
+  .hm-unit:not([data-active]) { display: none; }
+  .hm { display: grid; grid-template-columns: 1.75rem repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; font-size: 0.6875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hm span { text-align: right; padding-right: 0.3rem; line-height: 1; }
+  .hm i { height: 14px; border-radius: 2px; }
+  .hm.dense { row-gap: 1px; }
+  .hm.dense i { height: 8px; }
+  .hm.dense span { height: 8px; display: flex; align-items: center; justify-content: flex-end; }
+  .hm b { grid-column: span 6; font-weight: 400; margin-top: 0.25rem; }
+  .hm-key { width: 14px; height: 10px; border-radius: 2px; }
+  .hm-none { background: repeating-linear-gradient(135deg, var(--line-strong) 0 1px, transparent 1px 4px); }
   .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.5rem; font-size: var(--label); color: var(--muted); }
   .chart-wrap { display: flex; gap: 0.375rem; align-items: flex-start; }
   .y-axis { flex: 0 0 auto; position: relative; width: 1.75rem; height: 140px; font-size: 0.6875rem; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
@@ -247,6 +262,9 @@
   .chart .area i.nodata { background: transparent; border: 1px dashed var(--line-strong); border-bottom: 0; height: 6px !important; }
   .chart .col[aria-pressed="true"] .area i { background: var(--accent); }
   .chart .col[aria-pressed="true"] .lbl { color: var(--text); font-weight: 600; }
+  .chart .area i.partial, .swatch-partial { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 5px); }
+  .chart .col[aria-pressed="true"] .area i.partial { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, transparent 3px 5px); box-shadow: inset 0 0 0 1px var(--accent); }
+  .swatch-partial { width: 14px; height: 10px; border-radius: 2px; }
   .chart .lbl { padding-top: 0.35rem; font-variant-numeric: tabular-nums; }
   .chart-detail { margin-top: 0.9rem; min-height: 2.6em; font-size: 0.95rem; line-height: 1.4; }
   /* Temperature line chart: same column grid as the bar chart above, y axis in °C */
@@ -324,7 +342,9 @@
   @media (min-width: 860px) {
     .view { max-width: 1200px; }
     #devices, #usage-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); align-items: start; }
-    .panel, .usage-panel { display: block !important; }
+    .panel, .usage-panel, .hm-unit { display: block !important; }
+    .hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); }
+    .house { margin-bottom: 0; }
     #usage-body { align-items: stretch; }
     #devpick { display: none; }
   }
@@ -401,6 +421,7 @@ const selDays = {};          // "puid|julat" -> kunci bar dipilih
 let usageRange = "day";     // Usage opens on Day (today); Month and Year are one tap away
 let usageMeta = null;       // { today, recording_since } dari respons terakhir
 let usageTableOpen = false;
+let usageNoteOpen = false;
 let sheetState = null;      // { type: "timer" | "adv", index }
 let chartScroll = null;       // chart scroll position, ONLY if the user scrolled it themselves
 
@@ -661,7 +682,7 @@ function renderUsage() {
   if (usageError && !usageData) { el.innerHTML = `<p class="msg error">Could not load usage data: ${esc(usageError)}</p>`; return; }
   if (!usageData) return;
   if (!devicesCache.length) return;
-  el.innerHTML = devicesCache.map((cur, i) => {
+  el.innerHTML = (usageRange === "month" ? housePanel() : "") + devicesCache.map((cur, i) => {
     const dev = usageData.devices.find((d) => d.puid === cur.puid);
     const active = i === selDev ? "data-active" : "";
     return usagePanel(dev || { puid: cur.puid, name: cur.name, days: [] }, active);   // tempoh tanpa rekod = carta kosong, bukan mesej
@@ -754,6 +775,7 @@ function bucketsFor(dev) {
       const key = `${ym}-${String(n).padStart(2, "0")}`;
       const b = mk(key, n === 1 || n % 5 === 0 ? String(n) : "", byDate[key] ? [byDate[key]] : []);
       b.future = key > today;
+      markPartial(b, 1, key === today);
       out.push(b);
     }
     return out;
@@ -764,9 +786,18 @@ function bucketsFor(dev) {
     const key = `${yr}-${String(m).padStart(2, "0")}`;
     const b = mk(key, MONTHS[m - 1], days.filter((d) => d.date.startsWith(key)));
     b.future = key > today.slice(0, 7);
+    const [y, mo] = key.split("-").map(Number);
+    markPartial(b, new Date(Date.UTC(y, mo, 0)).getUTCDate(), key === today.slice(0, 7));
     out.push(b);
   }
   return out;
+}
+
+// A bar is "partial" when it is still running, or less than 90% of its length was recorded: its hours are then a minimum.
+const PARTIAL_BELOW = 0.9;
+function markPartial(b, lengthDays, current) {
+  b.current = current;
+  b.partial = b.recorded_s > 0 && (current || b.recorded_s < PARTIAL_BELOW * lengthDays * 86400);
 }
 
 function bucketName(b) {
@@ -793,6 +824,71 @@ function roughFactor(dev) {
     return (kwh / secs) * (NAMEPLATE_W[code] / NAMEPLATE_W[rc]);
   }
   return null;
+}
+
+// Month view only: both units added together, then an hour-by-day heatmap per unit.
+function housePanel() {
+  if (!devicesCache.length) return "";
+  let onS = 0; let kwh = 0; let rough = false; const missing = [];
+  for (const cur of devicesCache) {
+    const dev = usageData.devices.find((d) => d.puid === cur.puid);
+    if (!dev) continue;
+    const on = dev.days.reduce((a, d) => a + d.on_s, 0);
+    onS += on;
+    const f = roughFactor(dev);
+    if (f !== null) { kwh += on * f; rough = rough || on > 0; }
+    else if (dev.days.some((d) => d.est_kwh !== null)) kwh += dev.days.reduce((a, d) => a + (d.est_kwh || 0), 0);
+    else if (on > 0) missing.push(cur.name);
+  }
+  const none = !usageData.devices.some((d) => d.days.some((x) => x.recorded_s > 0));
+  const tag = rough ? "rough" : "est.";
+  const known = !none && !missing.length;   // a total that leaves a unit out would read as the whole house
+  const stats = [
+    [`Cost (${tag})`, known && tariff ? rm(kwh) : "n/a"],
+    [`Energy (${tag})`, known ? `${kwh.toFixed(2)}<small> kWh</small>` : "n/a"],
+    ["On time, all units", none ? "—" : fmtDur(onS)],
+  ];
+  const note = missing.length ? `<p class="house-note">No energy figure for ${esc(missing.join(", "))}, so there is no house total.</p>` : "";
+
+  // Rows run from the first to the last day of the month that has any record (shared by all units).
+  const seen = usageData.devices.flatMap((d) => d.days.filter((x) => x.recorded_s > 0).map((x) => x.date)).sort();
+  let maps = `<p class="temp-empty">No data recorded for this month.</p>`;
+  if (seen.length) {
+    const dates = [];
+    for (let d = seen[0]; d <= seen[seen.length - 1]; d = shiftDate(d, 1)) dates.push(d);
+    const dense = dates.length > 14;
+    const cell = (v, title) => v === null || v === undefined
+      ? `<i class="hm-none" title="${title}: not recorded"></i>`
+      : `<i style="background:color-mix(in srgb, var(--accent) ${Math.round(v * 100)}%, var(--line))" title="${title}: on ${Math.round(v * 100)}% of the recorded time"></i>`;
+    const one = (cur, i) => {
+      const dev = usageData.devices.find((d) => d.puid === cur.puid) || { days: [] };
+      const byDate = Object.fromEntries(dev.days.map((d) => [d.date, d]));
+      const rows = dates.map((date, n) => {
+        const day = Number(date.slice(8));
+        const label = !dense || n === 0 || day % 5 === 0 ? day : "";
+        return `<span>${label}</span>${Array.from({ length: 24 }, (_, h) => cell(byDate[date]?.hours?.[h], `${fmtDate(date)} ${h}:00`)).join("")}`;
+      }).join("");
+      return `<div class="hm-unit" ${i === selDev ? "data-active" : ""}>
+        <h3>${esc(cur.name)}</h3>
+        <div class="hm${dense ? " dense" : ""}" role="img" aria-label="${esc(cur.name)}: how much of each hour the unit was on, ${fmtDate(dates[0])} to ${fmtDate(dates[dates.length - 1])}. Day view lists the exact times.">${rows}
+          <span></span>${[0, 6, 12, 18].map((h) => `<b>${h}:00</b>`).join("")}</div>
+      </div>`;
+    };
+    maps = `<p class="legend" aria-hidden="true">
+        <span><i class="hm-key" style="background:var(--line)"></i>Off</span>
+        <span><i class="hm-key" style="background:color-mix(in srgb, var(--accent) 50%, var(--line))"></i>Half the hour</span>
+        <span><i class="hm-key" style="background:var(--accent)"></i>Whole hour</span>
+        <span><i class="hm-key hm-none"></i>Under 30 min recorded</span></p>
+      <div class="hm-grid">${devicesCache.map(one).join("")}</div>`;
+  }
+  return `
+    <section class="house" aria-label="Whole house">
+      <h2>Whole house, ${monthLabel(pickedMonth())}</h2>
+      <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      ${note}
+      <div class="chart-head"><span>When each unit was on, day by hour</span></div>
+      ${maps}
+    </section>`;
 }
 
 function drillBtn(b, text) {
@@ -917,7 +1013,7 @@ function dayPanel(dev, active) {
     chart = `<p class="temp-empty">No data recorded for this day (before the logger started, or the PC was off).</p>`;
   } else {
     const B = 288;   // 5-minute slots per day; x unit = one slot
-    const temps = dev.buckets.flatMap((b) => [b.room, b.target]).filter((v) => v !== null);
+    const temps = dayData.devices.flatMap((d) => d.buckets).flatMap((b) => [b.room, b.target]).filter((v) => v !== null);   // same scale for all units
     const { lo, hi } = temps.length ? tempAxis(temps) : { lo: 20, hi: 30 };
     const X = (i) => i + 0.5;
     const Y = (v) => 100 - ((v - lo) / (hi - lo)) * 100;
@@ -980,10 +1076,11 @@ function dayPanel(dev, active) {
       <h2>${esc(dev.name)}</h2>
       ${liveHtml}
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-      <div class="chart-head"><span>${isToday ? "Today" : fmtDate(dayData.date)}, 5-minute averages</span></div>
+      <div class="chart-head"><span>${isToday ? "Today" : fmtDate(dayData.date)}, 5-minute averages</span>${none ? "" : `<span>Recorded ${fmtDur(dev.recorded_s)}</span>`}</div>
       ${chart}
       <div class="temp-section">${sessions}</div>
-      <p class="chart-note">Each point is a 5-minute average from status recorded every minute. Room temperature is the unit's own sensor and is shown while the unit is off too (then it is simply the room); target is shown only while it is on. A break in a line means nothing was recorded (PC off or dashboard not running). A session that runs past midnight is split at 00:00. Avg room and avg target cover the time the unit was on only.${tag === "rough" && kwh !== null ? " This unit reports no electrical data, so its energy is a rough guess scaled from the other unit." : ""}</p>
+      <details class="raw" data-panel="usage-note" ${usageNoteOpen ? "open" : ""}><summary>How is this calculated?</summary>
+      <p class="chart-note">Each point is a 5-minute average from status recorded every minute. Room temperature is the unit's own sensor and is shown while the unit is off too (then it is simply the room); target is shown only while it is on. A break in a line means nothing was recorded (PC off or dashboard not running). A session that runs past midnight is split at 00:00. Avg room and avg target cover the time the unit was on only.${tag === "rough" && kwh !== null ? " This unit reports no electrical data, so its energy is a rough guess scaled from the other unit." : ""}</p></details>
     </div>`;
 }
 
@@ -1000,7 +1097,8 @@ function usagePanel(dev, active) {
   const sel = buckets.find((b) => b.key === selKey) || buckets.find((b) => b.key === todayKey) || lastWithData || buckets[0];
   const unit = usageRange === "year" ? "month" : "day";
   // Round the axis top up to an even number of hours so the middle gridline is a whole hour too.
-  const max = Math.ceil(Math.max(MAX_FLOOR[usageRange], ...buckets.map((b) => b.on_s)) / 7200) * 7200;
+  const everyUnit = usageData.devices.flatMap(bucketsFor);   // one scale for all units, so bar and line heights compare
+  const max = Math.ceil(Math.max(MAX_FLOOR[usageRange], ...everyUnit.map((b) => b.on_s)) / 7200) * 7200;
   const axisH = (s) => (s === 0 ? "0" : `${s / 3600}h`);
   const hasEst = buckets.some((b) => b.est_kwh !== null);
   const total = buckets.reduce((a, b) => a + b.on_s, 0);
@@ -1011,8 +1109,8 @@ function usagePanel(dev, active) {
   const cols = buckets.map((b) => {
     const empty = b.recorded_s === 0;
     const pct = empty ? 0 : Math.max(1, (b.on_s / max) * 100);
-    const cls = b.future ? ' class="future"' : empty ? ' class="nodata"' : "";
-    const aria = b.future ? `${bucketName(b)}: not yet` : empty ? `${bucketName(b)}: no data` : `${bucketName(b)}: on for ${fmtDur(b.on_s)}`;
+    const cls = b.future ? ' class="future"' : empty ? ' class="nodata"' : b.partial ? ' class="partial"' : "";
+    const aria = b.future ? `${bucketName(b)}: not yet` : empty ? `${bucketName(b)}: no data` : `${bucketName(b)}: on for ${fmtDur(b.on_s)}${b.partial ? ", partly recorded" : ""}`;
     return `<button type="button" class="col" data-action="pick-day" data-puid="${dev.puid}" data-date="${b.key}" aria-pressed="${b.key === sel.key}" aria-label="${aria}">
       <span class="area"><i${cls} style="height:${pct.toFixed(1)}%"></i></span><span class="lbl">${b.label}</span></button>`;
   }).join("");
@@ -1025,7 +1123,7 @@ function usagePanel(dev, active) {
   } else {
     const mode = sel.top_mode ? (OPTION_LABELS.mode[sel.top_mode] || sel.top_mode) : null;
     const over = unit === "month" ? ` over ${sel.used} ${sel.used === 1 ? "day" : "days"}` : "";
-    detail = `<b>${bucketName(sel)}</b>: on for <b>${fmtDur(sel.on_s)}</b>${over}${mode ? `, mostly ${esc(mode)}` : ""}, recorded ${fmtDur(sel.recorded_s)}${sel.est_kwh !== null ? `, ${rough !== null ? "roughly" : "about"} ${sel.est_kwh.toFixed(2)} kWh (${rm(sel.est_kwh)})` : ""}.`;
+    detail = `<b>${bucketName(sel)}</b>: on for <b>${fmtDur(sel.on_s)}</b>${over}${mode ? `, mostly ${esc(mode)}` : ""}, recorded ${fmtDur(sel.recorded_s)}${sel.est_kwh !== null ? `, ${rough !== null ? "roughly" : "about"} ${sel.est_kwh.toFixed(2)} kWh (${rm(sel.est_kwh)})` : ""}.${sel.current ? " Still in progress." : sel.partial ? " Partly recorded, so this is a minimum." : ""}`;
   }
 
   const fmtT = (v) => (v === null ? "—" : v.toFixed(1));
@@ -1036,7 +1134,7 @@ function usagePanel(dev, active) {
       tempChart = `<p class="temp-empty">No temperature data for this ${usageRange === "year" ? "year" : "month"}: the unit was not on, or nothing was recorded.</p>`;
     } else {
       // Y range: whole degrees with 1° padding, at least 6° tall and an even height so the middle gridline is a whole degree.
-      const { lo, hi } = tempAxis(temps);
+      const { lo, hi } = tempAxis(everyUnit.flatMap((b) => [b.avg_room, b.avg_target]).filter((v) => v !== null));
       const X = (i) => (i + 0.5) * 10;
       const Y = (v) => 100 - ((v - lo) / (hi - lo)) * 100;
       const line = (key) => {
@@ -1099,6 +1197,7 @@ function usagePanel(dev, active) {
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}
         <div><dt>Rate</dt><dd>${tariff ? `<button type="button" class="rate-btn" data-action="open-sheet" data-sheet="tariff" data-device="0" aria-label="Edit electricity rate, currently ${tariff.sen_per_kwh} sen per kilowatt-hour">${tariff.sen_per_kwh}<small> sen/kWh</small></button>` : "—"}</dd></div></dl>
       <div class="chart-head"><span>${heading}</span></div>
+      <p class="legend" aria-hidden="true"><span><i class="swatch-partial"></i>Striped: partly recorded or still running</span></p>
       <div class="chart-wrap">
         <div class="y-axis" aria-hidden="true"><span style="top:0">${axisH(max)}</span><span style="top:50%">${axisH(max / 2)}</span><span style="top:100%">${axisH(0)}</span></div>
         <div class="chart-scroll"><div class="chart ${usageRange}" role="group" aria-label="${heading}">${cols}</div></div>
@@ -1110,7 +1209,8 @@ function usagePanel(dev, active) {
         ${tempChart}
         <p class="chart-detail" aria-live="polite">${tempDetail}</p>
       </div>
-      <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}. Temperatures are the unit's own readings (room = its built-in sensor) averaged over the time it was on, so a ${unit} without a point means the unit was off.${rough !== null ? " This unit reports no electrical data, so its energy is a rough guess: the other unit's average energy per hour on, scaled by the rated input power on the nameplates (both 1HP inverter). Treat it as indicative only." : hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p>
+      <details class="raw" data-panel="usage-note" ${usageNoteOpen ? "open" : ""}><summary>How is this calculated?</summary>
+      <p class="chart-note">Calculated from status recorded every minute since the logger started. Time when the PC is off or the dashboard is not running is not counted. A dashed bar means no data for that ${unit}. Temperatures are the unit's own readings (room = its built-in sensor) averaged over the time it was on, so a ${unit} without a point means the unit was off.${rough !== null ? " This unit reports no electrical data, so its energy is a rough guess: the other unit's average energy per hour on, scaled by the rated input power on the nameplates (both 1HP inverter). Treat it as indicative only." : hasEst ? " Energy is an estimate: voltage × current with no power factor (an upper bound, not a meter reading)." : ""}</p></details>
       <details class="raw" data-panel="usage-table" ${usageTableOpen ? "open" : ""}>
         <summary>Full table</summary>
         <div class="table-wrap"><table class="usage-table">
@@ -1416,6 +1516,7 @@ document.addEventListener("toggle", (e) => {
   if (!(el instanceof HTMLDetailsElement)) return;
   if (el.dataset.panel === "raw") rawOpen = el.open;
   else if (el.dataset.panel === "usage-table") usageTableOpen = el.open;
+  else if (el.dataset.panel === "usage-note") usageNoteOpen = el.open;
 }, true);
 
 if ("serviceWorker" in navigator) {

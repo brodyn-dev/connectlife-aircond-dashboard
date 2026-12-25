@@ -29,6 +29,7 @@
 
 | Isu | Keadaan |
 |---|---|
+| Salinan lama `usage.db` masih ada dalam folder peribadi app Claude | Dah digabung (lihat log 2026-12-25). Shell dalam sesi Claude **nampak salinan lama ini**, bukan database sebenar; semak data guna API `localhost:5000` atau Terminal panel |
 | Service worker gagal didaftar dalam Browser pane Claude | Mungkin had pane; belum disahkan dalam Brave/Chrome sebenar |
 | Aircond dihidupkan guna remote asal ikut direkod? | Jangkaan ya (cloud laporkan keadaan sebenar); belum diuji |
 | Dashboard tak start jika PC tersangkut di skrin login | Startup folder dan watchdog jalan lepas login sahaja |
@@ -45,6 +46,18 @@
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-25 — Month: jumlah seluruh rumah + heatmap jam × hari
+
+**Keputusan user:** susun atur "A" (di atas Month, tiada tab baru), lepas tengok mockup. **Buat:** blok "Whole house" (kos, tenaga, masa ON semua unit; "n/a" kalau ada unit tanpa anggaran) + heatmap per unit (fon: ikut unit dipilih). `summary()` pulangkan `hours` (24 nilai, bahagian masa direkod yang ON; null bila <30 min direkod = `MIN_HOUR_S`) untuk request `month` sahaja. Juga baiki `acc()` yang bina semula slot hari bagi setiap sampel: Year dari ±5s jadi ±0.1s. **Disemak:** desktop, 375px (tiada skrol mendatar, tukar unit), Day/Year tak terjejas, `sloplint` bersih. **Restart:** `%USERPROFILE%\ConnectLife-backup\restart_dashboard.ps1` dalam Terminal panel (watchdog yang hidupkan balik). **Belum:** screenshot README masih rupa lama.
+
+## 2026-12-25 — Carta Usage: skala dikongsi, tanda rekod separa, nota dilipat
+
+**Buat:** (1) paksi Y jam dan suhu dikira daripada **semua unit**, jadi dua panel boleh dibanding; (2) bar berjalur bila tempoh masih berjalan atau rekod <90% (`PARTIAL_BELOW`, pilihan kita, boleh ubah), ayat ringkasan sebut "minimum"; Day tunjuk "Recorded Xh Ym"; (3) nota panjang dilipat dalam "How is this calculated?"; (4) angka statistik dikecilkan pada ≤420px supaya "117h 48m" tak patah. Frontend sahaja, tiada restart. **Disemak:** Day/Month/Year di 375px (tiada skrol mendatar), Day/Month desktop, `sloplint` bersih. Ralat console service worker memang sedia ada. **Belum:** screenshot README masih rupa lama. Cadangan lain (banding tempoh lepas, jumlah rumah, heatmap) belum dibuat; struktur UI perlu tanya user dulu.
+
+## 2026-12-25 — Sejarah 16–21 Dis diselamatkan dan digabung
+
+**Kenapa:** dashboard cuma tunjuk data dari 21 Dis 07:03. Data 16 Dis 19:26 – 21 Dis 07:02 tertulis dalam `%LOCALAPPDATA%` versi peribadi app Claude (app tu virtualkan AppData), bukan yang sebenar. **Buat:** backup dua-dua database, masukkan 6,828 baris lama ke database live (hanya baris sebelum data live bermula; tiada pertindihan). Server tak dihentikan. **Disemak:** 11,456 → 18,284 baris, `integrity_check` ok, API tunjuk rekod bermula 2026-12-16 19:26 (10 hari). **Backup:** `%USERPROFILE%\ConnectLife-backup\` (luar repo; ada corak penggunaan rumah, jangan commit). **Ingat:** jangan start `app.py` dari dalam sesi Claude; guna watchdog atau `start_dashboard_silent.vbs` dari Windows, kalau tak data tersasar lagi.
 
 ## 2026-12-21 — Watchdog (auto-restart bila server mati)
 
