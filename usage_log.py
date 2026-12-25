@@ -168,12 +168,20 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
                 k: {"date": k, "on_s": 0.0, "recorded_s": 0.0, "est_kwh": 0.0, "has_est": False, "modes": {},
                     "temp_s": 0.0, "target_sum": 0.0, "room_sum": 0.0,
                     "hr_on": [0.0] * 24, "hr_rec": [0.0] * 24}
-                for k in date_keys}}
+                for k in date_keys}, "run": None, "longest": None}
         dev["name"] = name or dev["name"]
         return dev
 
     def add_interval(dev: dict, a: tuple, t0: float, t1: float) -> None:
         _, _, _, online, power, mode, voltage, current_ma, target_temp, room_temp = a
+        if month and online and power:
+            run = dev["run"]
+            if run is not None and abs(run[1] - t0) < 1:   # continues without a gap or an OFF sample
+                run[1] = t1
+            else:
+                run = dev["run"] = [t0, t1]
+            if dev["longest"] is None or run[1] - run[0] > dev["longest"][1] - dev["longest"][0]:
+                dev["longest"] = list(run)
         if month:  # only the Month view draws the hour-by-day heatmap
             for day, hour, secs in _split_by_hour(t0, t1):
                 d = dev["days"].get(day)
@@ -228,9 +236,12 @@ def summary(days: int = 14, month: str | None = None, year: str | None = None) -
             if month:  # share of the recorded part of each hour that the unit was on
                 day_list[-1]["hours"] = [round(on / rec, 2) if rec >= MIN_HOUR_S else None
                                          for on, rec in zip(d["hr_on"], d["hr_rec"])]
+        longest = dev["longest"]
         devices.append({
             "puid": dev["puid"],
             "name": dev["name"],
+            "longest_run": {"start": dt.datetime.fromtimestamp(longest[0]).isoformat(timespec="minutes"),
+                            "secs": round(longest[1] - longest[0])} if longest else None,
             "days": day_list,
             "total_on_s": sum(x["on_s"] for x in day_list),
             "days_used": sum(1 for x in day_list if x["on_s"] >= 60),

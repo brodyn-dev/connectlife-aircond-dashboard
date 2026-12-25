@@ -301,36 +301,46 @@ TARIFF_FILE = Path(__file__).with_name("tariff.json")
 DEFAULT_TARIFF_SEN = 44.43
 
 
-def _read_tariff() -> float:
+def _read_settings() -> dict:
     try:
-        v = float(json.loads(TARIFF_FILE.read_text(encoding="utf-8"))["sen_per_kwh"])
-        if 1 <= v <= 200:
-            return v
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    return DEFAULT_TARIFF_SEN
+        data = json.loads(TARIFF_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _in_range(value, low: float, high: float) -> float | None:
+    try:
+        v = round(float(value), 2)
+    except (TypeError, ValueError):
+        return None
+    return v if low <= v <= high else None
 
 
 @app.get("/api/tariff")
 def api_get_tariff():
-    v = _read_tariff()
-    return jsonify({"sen_per_kwh": v, "default_sen_per_kwh": DEFAULT_TARIFF_SEN, "is_default": v == DEFAULT_TARIFF_SEN})
+    saved = _read_settings()
+    v = _in_range(saved.get("sen_per_kwh"), 1, 200) or DEFAULT_TARIFF_SEN
+    return jsonify({"sen_per_kwh": v, "default_sen_per_kwh": DEFAULT_TARIFF_SEN, "is_default": v == DEFAULT_TARIFF_SEN,
+                    "bill_kwh": _in_range(saved.get("bill_kwh"), 1, 100000)})
 
 
 @app.post("/api/tariff")
 def api_set_tariff():
+    """Change only the keys that are sent; null clears one (the rate then falls back to the default)."""
     body = request.get_json(silent=True) or {}
-    raw = body.get("sen_per_kwh")
-    if raw is None:   # null = reset ke lalai
-        TARIFF_FILE.unlink(missing_ok=True)
-        return api_get_tariff()
-    try:
-        v = round(float(raw), 2)
-    except (TypeError, ValueError):
-        return jsonify({"error": "sen_per_kwh must be a number"}), 400
-    if not (1 <= v <= 200):
-        return jsonify({"error": "sen_per_kwh must be between 1 and 200"}), 400
-    TARIFF_FILE.write_text(json.dumps({"sen_per_kwh": v}), encoding="utf-8")
+    saved = _read_settings()
+    for key, high in (("sen_per_kwh", 200), ("bill_kwh", 100000)):
+        if key not in body:
+            continue
+        if body[key] is None:
+            saved.pop(key, None)
+            continue
+        v = _in_range(body[key], 1, high)
+        if v is None:
+            return jsonify({"error": f"{key} must be a number between 1 and {high}"}), 400
+        saved[key] = v
+    TARIFF_FILE.write_text(json.dumps(saved), encoding="utf-8")
     return api_get_tariff()
 
 

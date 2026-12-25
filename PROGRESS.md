@@ -47,6 +47,14 @@
 
 ## Log Round
 
+## 2026-12-25 — Filter Usage dipotong
+
+**Keputusan user:** terlalu banyak filter. Dalam Usage: tab unit dibuang (dua unit dipapar terus) dan pautan "naik" dibuang; butang Month/Year kini bawa pilihan hari/bulan asal. Tinggal Day|Month|Year + tarikh. Kesan: Month pada fon jadi panjang (±3400px).
+
+## 2026-12-25 — Kad "Bill watch" atas Month
+
+**Keputusan user:** monitoring fokus jimat bil. Kad atas Month: anggaran sebulan penuh ikut purata hari direkod penuh (≥90%, bukan hari ini), bahagian daripada kWh bil terakhir (`bill_kwh` dalam `tariff.json`, diisi di sheet Rate), "kalau unit paling kerap dikurangkan 6 j sehari" (hanya jika ≥8 j/hari), dan larian terpanjang (`longest_run` dalam `/api/usage?month=`, merentas tengah malam). Anggaran had atas (V×A). **Diuji:** 390px, API tarif pada fail sementara, sloplint. **Belum:** kWh bil belum diisi user; anggaran belum dibanding dengan bil bulan yang sama.
+
 ## 2026-12-25 — Kad unit (Control) dan Day diringkaskan
 
 **Keputusan user (lepas mockup):** pada fon (<860px), tab nama unit dalam Control diganti kad status + butang power setiap unit; Usage > Day tunjuk jawapan dulu ("On for X", anggaran RM, jalur masa ON), suhu + jadual sesi dilipat dalam "Temperature and sessions" (terbuka secara lalai di desktop). Baris "Now:" dan grid 6 statistik dalam Day dibuang. Month/Year tak diubah. **Diuji:** 390px dan 1280px, pilih kad, rupa offline (disimulasi), sloplint bersih. **Belum diuji:** tekan power pada kad dengan aircond sebenar. Preset dan perbandingan tempoh ditangguh (Fasa 2/3).

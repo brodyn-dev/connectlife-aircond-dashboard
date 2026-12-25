@@ -234,7 +234,8 @@
   .raw-table td:first-child { color: var(--muted); }
 
   /* ===== Usage: daily bar chart ===== */
-  .usage-panel:not([data-active]) { display: none; }
+  .picker:empty { display: none; }
+  #usage-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: inherit; }
   .usage-panel { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 28px; padding: 1.25rem; }
   .usage-panel h2 { font-weight: 300; font-size: 1.5rem; letter-spacing: -0.025em; }
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.75rem; margin: 1rem 0 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
@@ -247,11 +248,14 @@
   .stats dt { font-size: var(--label); color: var(--muted); }
   .stats dd { font-weight: 300; font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   @media (max-width: 420px) { .stats dd { font-size: 1.375rem; } }  /* keeps "117h 48m" on one line on phones */
-  .house { grid-column: 1 / -1; background: var(--panel); border: 1px solid var(--line); border-radius: 28px; padding: 1.25rem; margin-bottom: 1rem; }
+  .house { grid-column: 1 / -1; background: var(--panel); border: 1px solid var(--line); border-radius: 28px; padding: 1.25rem; }
   .house h2 { font-weight: 300; font-size: 1.5rem; letter-spacing: -0.025em; }
   .house h3 { font-weight: 400; font-size: var(--label); margin: 0 0 0.35rem; }
+  .bill-list { margin: 0.75rem 0 0; padding: 0; list-style: none; font-size: 0.95rem; line-height: 1.45; }
+  .bill-list li { padding: 0.55rem 0; border-top: 1px solid var(--line); }
+  .bill-list b { font-weight: 600; font-variant-numeric: tabular-nums; }
   .house-note { margin: -0.5rem 0 1rem; font-size: 0.875rem; color: var(--muted); }
-  .hm-unit:not([data-active]) { display: none; }
+  .hm-unit + .hm-unit { margin-top: 1rem; }
   .hm { display: grid; grid-template-columns: 1.75rem repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; font-size: 0.6875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .hm span { text-align: right; padding-right: 0.3rem; line-height: 1; }
   .hm i { height: 14px; border-radius: 2px; }
@@ -368,9 +372,9 @@
   @media (min-width: 860px) {
     .view { max-width: 1200px; }
     #devices, #usage-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); align-items: start; }
-    .panel, .usage-panel, .hm-unit { display: block !important; }
+    .panel { display: block !important; }
+    .hm-unit + .hm-unit { margin-top: 0; }
     .hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); }
-    .house { margin-bottom: 0; }
     #usage-body { align-items: stretch; }
     #devpick { display: none; }
   }
@@ -605,11 +609,8 @@ function unitCard(d, i) {
 
 function renderPicker() {
   const el = $("#devpick");
-  if (devicesCache.length < 2) { el.innerHTML = ""; return; }
-  if (view === "control") { el.innerHTML = devicesCache.map(unitCard).join(""); return; }
-  el.innerHTML = devicesCache.map((d, i) =>
-    `<button type="button" data-action="pick-dev" data-device="${i}" aria-pressed="${i === selDev}">${esc(d.name)}${d.online ? "" : '<span class="off">offline</span>'}</button>`
-  ).join("");
+  if (devicesCache.length < 2 || view !== "control") { el.innerHTML = ""; return; }
+  el.innerHTML = devicesCache.map(unitCard).join("");
 }
 
 /* ---------- Sheet: timer & tetapan lanjutan ---------- */
@@ -699,6 +700,13 @@ function renderTariffSheet() {
         <button type="button" data-action="tariff-reset" data-device="0" ${t.is_default ? "disabled" : ""}>Reset to default</button>
       </div>
     </div>
+    <div class="sheet-sec">
+      <label for="bill-input">Last bill, total used (kWh)</label>
+      <div class="timer-row">
+        <input type="number" id="bill-input" min="1" max="100000" step="1" inputmode="numeric" value="${t.bill_kwh ?? ""}" style="width:7rem">
+        <button type="button" data-action="bill-save" data-device="0">Save</button>
+      </div>
+    </div>
     <p class="tariff-note">The three base components match a real TNB bill (Nov 2026). To get your own rate, divide the bill total (RM) by the kWh used and save that here.</p>`;
 }
 
@@ -741,7 +749,7 @@ function renderUsage() {
   if (usageError && !usageData) { el.innerHTML = `<p class="msg error">Could not load usage data: ${esc(usageError)}</p>`; return; }
   if (!usageData) return;
   if (!devicesCache.length) return;
-  el.innerHTML = (usageRange === "month" ? housePanel() : "") + devicesCache.map((cur, i) => {
+  el.innerHTML = (usageRange === "month" ? billPanel() + housePanel() : "") + devicesCache.map((cur, i) => {
     const dev = usageData.devices.find((d) => d.puid === cur.puid);
     const active = i === selDev ? "data-active" : "";
     return usagePanel(dev || { puid: cur.puid, name: cur.name, days: [] }, active);   // tempoh tanpa rekod = carta kosong, bukan mesej
@@ -797,8 +805,7 @@ function renderPeriod() {
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <select id="period-select" aria-label="Choose ${usageRange}">${list.map((v) => `<option value="${v}" ${v === cur ? "selected" : ""}>${label(v)}</option>`).join("")}</select>
     <button type="button" class="icon-btn" data-action="period-step" data-step="1" aria-label="Next ${usageRange}" ${i < 0 || i >= list.length - 1 ? "disabled" : ""}>
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    ${usageRange === "month" ? `<span class="link-row"><button type="button" class="rate-btn" data-action="up" aria-label="Show ${cur.slice(0, 4)} in Year view"><span aria-hidden="true">↑</span> ${cur.slice(0, 4)}</button></span>` : ""}`;
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
 }
 
 function bucketsFor(dev) {
@@ -883,6 +890,49 @@ function roughFactor(dev) {
     return (kwh / secs) * (NAMEPLATE_W[code] / NAMEPLATE_W[rc]);
   }
   return null;
+}
+
+// Month view only: what a whole month costs at the pace of the fully recorded days, and where the hours go.
+const WHAT_IF_HOURS = 6;
+function billPanel() {
+  const perUnit = devicesCache.map((cur) => {
+    const dev = usageData.devices.find((d) => d.puid === cur.puid);
+    if (!dev) return null;
+    const f = roughFactor(dev);
+    return { dev, rough: f !== null, kwhOf: (d) => (f !== null ? d.on_s * f : d.est_kwh), byDate: Object.fromEntries(dev.days.map((d) => [d.date, d])) };
+  }).filter(Boolean);
+  if (!perUnit.length) return "";
+  // A day counts only if every unit was recorded for nearly all of it; today is still running.
+  const full = perUnit[0].dev.days.map((d) => d.date).filter((date) => date < usageData.today
+    && perUnit.every((u) => (u.byDate[date]?.recorded_s ?? 0) >= PARTIAL_BELOW * 86400));
+  const month = pickedMonth();
+  const monthDays = new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate();
+  const avg = (fn) => full.reduce((a, date) => a + fn(date), 0) / full.length;
+  const known = full.length && perUnit.every((u) => full.every((date) => u.kwhOf(u.byDate[date]) !== null || !u.byDate[date].on_s));
+
+  let body = `<p class="house-note">Needs at least one fully recorded day (PC on all day) in ${monthLabel(month)}.</p>`;
+  if (known) {
+    const kwh = avg((date) => perUnit.reduce((a, u) => a + (u.kwhOf(u.byDate[date]) || 0), 0)) * monthDays;
+    const bill = tariff?.bill_kwh;
+    const top = perUnit.map((u) => ({ u, on: avg((date) => u.byDate[date].on_s), e: avg((date) => u.kwhOf(u.byDate[date]) || 0) }))
+      .sort((a, b) => b.on - a.on)[0];
+    const whatIf = top.on >= 8 * 3600 && tariff
+      ? `<li>If ${esc(top.u.dev.name)} ran ${WHAT_IF_HOURS} h less a day: about <b>${rm(top.e / top.on * WHAT_IF_HOURS * 3600 * monthDays)}</b> less a month</li>` : "";
+    const share = bill
+      ? `<li>About <b>${Math.round((kwh / bill) * 100)}%</b> of your last bill (${bill} kWh) <button type="button" class="rate-btn sm" data-action="open-sheet" data-sheet="tariff" data-device="0">Change</button></li>`
+      : `<li><button type="button" class="rate-btn sm" data-action="open-sheet" data-sheet="tariff" data-device="0">Add your last bill's kWh</button> to see the aircond share</li>`;
+    body = `<p class="day-head">A full month at this pace<span>${tariff ? `about ${rm(kwh)}` : "—"} · ${kwh.toFixed(0)} kWh</span></p>
+      <ul class="bill-list">${share}${whatIf}${longestRun(perUnit)}</ul>
+      <p class="chart-note">${full.length < 7 ? "Early estimate" : "Estimate"} from ${full.length} fully recorded day${full.length === 1 ? "" : "s"}. It is on the high side (volts × amps)${perUnit.some((u) => u.rough) ? ", and units without electrical readings are a rough guess" : ""}.</p>`;
+  }
+  return `<section class="house"><h2>Bill watch</h2>${body}</section>`;
+}
+
+function longestRun(perUnit) {
+  const runs = perUnit.map((u) => u.dev.longest_run && { name: u.dev.name, ...u.dev.longest_run }).filter(Boolean).sort((a, b) => b.secs - a.secs);
+  if (!runs.length) return "";
+  const r = runs[0];
+  return `<li>Longest run: <b>${esc(r.name)}, ${fmtDur(r.secs)}</b> from ${fmtDate(r.start.slice(0, 10))} ${r.start.slice(11, 16)}</li>`;
 }
 
 // Month view only: both units added together, then an hour-by-day heatmap per unit.
@@ -1014,7 +1064,6 @@ function renderDayNav() {
     <input type="date" id="day-date" value="${cur}" min="${first}" max="${dayData.today}" aria-label="Choose day">
     <button type="button" class="icon-btn" data-action="day-step" data-step="1" aria-label="Next day" ${cur >= dayData.today ? "disabled" : ""}>${chev("M9 5l7 7-7 7")}</button>
     <span class="link-row">
-      <button type="button" class="rate-btn" data-action="up" aria-label="Show ${monthLabel(cur.slice(0, 7))} in Month view"><span aria-hidden="true">↑</span> ${monthLabel(cur.slice(0, 7))}</button>
       ${cur !== dayData.today ? '<button type="button" class="rate-btn" data-action="day-today">Back to today</button>' : ""}
     </span>`;
   if (keep) { const k = $(`#period ${keep}`); if (k && !k.disabled) k.focus({ preventScroll: true }); }
@@ -1444,12 +1493,12 @@ async function sendUpdate(index, optimisticPatch, body) {
   setTimeout(loadDevices, 4000);
 }
 
-async function saveTariff(value) {
+async function saveTariff(patch) {
   try {
     tariff = await fetchJSON("/api/tariff", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sen_per_kwh: value }),
+      body: JSON.stringify(patch),
     });
     closeSheet();
     renderUsage();
@@ -1521,28 +1570,26 @@ document.addEventListener("click", (e) => {
   if (action === "sheet-close") { closeSheet(); return; }
   if (action === "dismiss-error") { clearCmdError(); return; }
   if (action === "all-off") { allOff(); return; }
-  if (action === "set-range") { switchRange(btn.dataset.range); return; }
+  if (action === "set-range") {
+    // Going up (Day -> Month -> Year) keeps the day or month we came from selected.
+    const to = btn.dataset.range;
+    if (usageRange === "day" && to === "month" && dayData) {
+      const ym = dayData.date.slice(0, 7);
+      for (const d of devicesCache) selDays[`${d.puid}|month|${ym}`] = dayData.date;
+      usageMonth = ym;
+    } else if (usageRange === "month" && to === "year") {
+      const ym = pickedMonth();
+      for (const d of devicesCache) selDays[`${d.puid}|year|${ym.slice(0, 4)}`] = ym;
+      usageYear = ym.slice(0, 4);
+    }
+    switchRange(to);
+    return;
+  }
   if (action === "drill") {
     // Year -> Month -> Day
     const key = btn.dataset.date;
     if (usageRange === "month") { dayDate = key === usageData.today ? null : key; switchRange("day"); }
     else if (usageRange === "year") { usageMonth = key; switchRange("month"); }
-    window.scrollTo({ top: 0 });
-    return;
-  }
-  if (action === "up") {
-    // Day -> Month -> Year, keeping what we came from selected so the context is not lost.
-    if (usageRange === "day" && dayData) {
-      const ym = dayData.date.slice(0, 7);
-      for (const d of devicesCache) selDays[`${d.puid}|month|${ym}`] = dayData.date;
-      usageMonth = ym;
-      switchRange("month");
-    } else if (usageRange === "month") {
-      const ym = pickedMonth();
-      for (const d of devicesCache) selDays[`${d.puid}|year|${ym.slice(0, 4)}`] = ym;
-      usageYear = ym.slice(0, 4);
-      switchRange("year");
-    }
     window.scrollTo({ top: 0 });
     return;
   }
@@ -1578,8 +1625,9 @@ document.addEventListener("click", (e) => {
     const minutes = Number($(`#timer-mins-${index}`).value);
     if (minutes > 0) setTimer(index, minutes);
   } else if (action === "timer-cancel") cancelTimer(index);
-  else if (action === "tariff-save") saveTariff(Number($("#tariff-input").value));
-  else if (action === "tariff-reset") saveTariff(null);
+  else if (action === "tariff-save") saveTariff({ sen_per_kwh: Number($("#tariff-input").value) });
+  else if (action === "tariff-reset") saveTariff({ sen_per_kwh: null });
+  else if (action === "bill-save") saveTariff({ bill_kwh: $("#bill-input").value === "" ? null : Number($("#bill-input").value) });
 });
 
 document.addEventListener("change", (e) => {
