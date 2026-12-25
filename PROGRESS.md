@@ -47,6 +47,10 @@
 
 ## Log Round
 
+## 2026-12-25 — Screenshot README (Day, Month) diambil semula
+
+**Data janaan sepenuhnya:** unit palsu (`cl_client` diganti stub, tiada panggilan cloud atau `.env`) dan `usage.db` sementara, port 5001, Edge headless + CDP (`aiohttp` dari venv). Skrip dalam `%USERPROFILE%\ConnectLife-backup\shots.py` (arg: folder projek, folder kerja). Gambar Control tak diubah. Dashboard sebenar tak disentuh.
+
 ## 2026-12-25 — Month: jumlah seluruh rumah + heatmap jam × hari
 
 **Keputusan user:** susun atur "A" (di atas Month, tiada tab baru), lepas tengok mockup. **Buat:** blok "Whole house" (kos, tenaga, masa ON semua unit; "n/a" kalau ada unit tanpa anggaran) + heatmap per unit (fon: ikut unit dipilih). `summary()` pulangkan `hours` (24 nilai, bahagian masa direkod yang ON; null bila <30 min direkod = `MIN_HOUR_S`) untuk request `month` sahaja. Juga baiki `acc()` yang bina semula slot hari bagi setiap sampel: Year dari ±5s jadi ±0.1s. **Disemak:** desktop, 375px (tiada skrol mendatar, tukar unit), Day/Year tak terjejas, `sloplint` bersih. **Restart:** `%USERPROFILE%\ConnectLife-backup\restart_dashboard.ps1` dalam Terminal panel (watchdog yang hidupkan balik). **Belum:** screenshot README masih rupa lama.
