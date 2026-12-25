@@ -6,7 +6,7 @@
 <meta name="description" content="Monitor and control your Hisense air conditioners (ConnectLife) from your PC.">
 <title>Aircond Dashboard, ConnectLife</title>
 <meta name="theme-color" content="#0e0e0c">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -443,7 +443,9 @@ const pendingTemp = {};     // indeks -> suhu sasaran belum dihantar (nyahlantun
 const tempTimers = {};
 
 async function fetchJSON(url, opts) {
-  const res = await fetch(url, opts);
+  // Behind a login proxy an expired session answers with a redirect to another site: do not follow it, say so.
+  const res = await fetch(url, { redirect: "manual", ...opts });
+  if (res.type === "opaqueredirect") throw new Error("Sign-in expired, reload the page");
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return res.json();
 }

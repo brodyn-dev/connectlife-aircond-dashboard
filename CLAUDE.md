@@ -17,7 +17,7 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 - `run_dashboard.bat` / `start_dashboard_silent.vbs` / `stop_dashboard.bat` — auto-start (shortcut ke `.vbs` dalam Startup folder Windows; `.vbs` kira path sendiri) dan stop/start manual.
 - `.env` (gitignored) — credential ConnectLife (kata laluan native, BUKAN Google SSO). `tariff.json`, `usage.db` — data pengguna, gitignored.
 - `docs/PROGRESS-ARCHIVE.md` — entri PROGRESS lama (2026-11-26).
-- `watchdog.ps1` / `install_watchdog.ps1` — scheduled task "ConnectLife Watchdog" (log masuk + tiap 2 minit): restart dashboard kalau port 5000 mati. `install_watchdog.ps1 -Remove` untuk buang. Untuk henti manual, disable task dulu atau watchdog hidupkan balik.
+- `watchdog.ps1` / `install_watchdog.ps1` — scheduled task "ConnectLife Watchdog" (log masuk + tiap 2 minit): restart dashboard kalau port 5000 mati, dan hidupkan tunnel Cloudflare kalau `aircond.yml` wujud. `install_watchdog.ps1 -Remove` untuk buang. Untuk henti manual, disable task dulu atau watchdog hidupkan balik.
 
 **Run manual:** `venv\Scripts\python.exe app.py`, buka `http://localhost:5000`. **Data runtime (`usage.db`, `dashboard.log`) duduk di `%LOCALAPPDATA%\ConnectLife\`, BUKAN dalam folder projek** (OneDrive tak boleh sync SQLite yang terbuka). Override dengan env `CONNECTLIFE_DATA_DIR`. Selepas ubah `app.py`/`usage_log.py`, restart (hentikan `pythonw` yang jalankan `app.py`, jalankan `start_dashboard_silent.vbs`). `index.html` dihantar tanpa cache, tak perlu restart.
 
@@ -28,7 +28,7 @@ Dashboard web tempatan untuk monitor, kawal dan rekod penggunaan aircond Hisense
 - **Jangan "clone" app ConnectLife dari awal.** Reuse library komuniti (`oyvindwe/connectlife`); jangan reinvent reverse-engineering auth.
 - **API tak rasmi.** Boleh break/block bila-bila. Jangan promise reliability tinggi.
 - **Credential ConnectLife hanya dalam `.env`** (gitignored). Tiada IC/akaun/kata laluan dalam fail yang di-commit.
-- **Server kekal bind `127.0.0.1`.** Tiada login pada dashboard, jadi jangan bind `0.0.0.0`. Akses jauh hanya melalui Tailscale.
+- **Server kekal bind `127.0.0.1`.** Tiada login pada dashboard, jadi jangan bind `0.0.0.0`. Akses jauh hanya melalui Tailscale atau Cloudflare Tunnel **dengan Cloudflare Access** (`aircond.example.com`, satu emel dibenarkan); jangan sekali-kali buang login tu atau guna Funnel. Config tunnel di `%USERPROFILE%\.cloudflared\aircond.yml` (di luar repo; token/credential jangan commit).
 - **Jangan run `tailscale cert` dalam folder projek** (OneDrive sync kunci peribadi).
 - **Jam timer (HH:MM) dikira server-side** (`fire_at_local`). Browser privasi spoof timezone JS ke UTC, jadi jangan kira jam mutlak di klien.
 - **Paras Usage: Year bercakap bulan, Month bercakap hari, Day bercakap jam/sesi.** Statistik, label dan jadual setiap range mesti ikut parasnya sendiri (Year: "Months used"; Month: "Days used"). Year → Month → Day boleh drill-down dan naik balik (`switchRange()`); bucket asal kekal terpilih bila naik.

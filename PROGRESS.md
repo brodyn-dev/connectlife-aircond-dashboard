@@ -47,6 +47,10 @@
 
 ## Log Round
 
+## 2026-12-25 — Akses `aircond.example.com` (Cloudflare Tunnel + Access) hidup
+
+**Keputusan user:** akses fon tanpa Tailscale; Workers dikaji kemudian (PC masih mesti hidup). **Siap:** Access app (emel user sahaja, One-time PIN); tunnel locally-managed `aircond-pc` + DNS; `cloudflared.exe`, `aircond.yml`, credential di `%USERPROFILE%\.cloudflared` (luar repo); cloudflared semak JWT Access (`access.required`); `watchdog.ps1` hidupkan tunnel (tanpa admin, bermula selepas log masuk). Code: tolak POST/DELETE rentas laman, manifest `crossorigin`, mesej "Sign-in expired", SW tak cache redirect/ralat. **Diuji:** 403 rentas laman; `/`, `/api/devices`, `/sw.js`, manifest → 302 ke login Access; connector aktif. **Disahkan user:** login dari fon berjaya. **Belum:** tunnel lama `aircond` (token pernah terdedah dalam screenshot, tiada route) tunggu user setuju padam. Perubahan belum di-commit.
+
 ## 2026-12-25 — Control: lima isu dibaiki + butang All off
 
 **Keputusan user:** butang "All off" di **bawah panel**. **Buat:** (1) timer disimpan di `timers.json` (folder data) dan dipulihkan bila `app.py` start; lewat >10 min (`TIMER_LATE_LIMIT_S`) tak dijalankan, ditanda gagal; (2) arahan timer dicuba 3 kali, kalau gagal panel tunjuk "failed"; (3) ralat arahan kekal sampai Dismiss atau arahan baru; (4) teks ralat/fault Inggeris; (5) unit offline: kawalan dimatikan (butang Timer kekal). All off hanya matikan unit online yang ON dan sebut yang offline; ia tak batalkan timer. **Diuji:** cloud palsu di port 5001 (ralat arahan, timer gagal, offline, All off, restart + timer lewat), 375px, `sloplint` bersih. **Belum diuji:** All off dan timer pada aircond sebenar.

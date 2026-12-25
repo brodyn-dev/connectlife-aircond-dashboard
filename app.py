@@ -7,6 +7,7 @@ Open: http://127.0.0.1:5000
 import datetime as dt
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request
 
@@ -72,6 +73,24 @@ FAULT_LABELS = {
 }
 # f_e_push is an internal notification flag (disabled in connectlife-ha), not a real fault.
 FAULT_IGNORE_KEYS = {"f_e_push"}
+
+
+@app.before_request
+def block_cross_site_writes():
+    """Refuse commands sent by another website through a signed-in browser.
+
+    The dashboard has no login of its own, so anything that changes state must come from its own page."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    site = request.headers.get("Sec-Fetch-Site")
+    origin = request.headers.get("Origin")
+    if site is not None:
+        allowed = site in ("same-origin", "none")
+    else:  # older browsers, or a script that sends neither header
+        allowed = origin is None or urlsplit(origin).netloc == request.host
+    if not allowed:
+        return jsonify({"error": "cross-site request refused"}), 403
+    return None
 
 
 def _json_safe(value):
