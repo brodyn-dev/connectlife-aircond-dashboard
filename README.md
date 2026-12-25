@@ -4,7 +4,7 @@ A small local web app to monitor, control and log usage of Hisense air condition
 
 | Control | Usage: Day | Usage: Month |
 |---|---|---|
-| ![Control tab: two units with temperature, mode, fan speed, Eco, Quiet, Turbo, Timer](docs/screenshots/control-desktop.png) | ![Usage tab, Day range: time on and estimated cost for each unit, then temperature over 24 hours and its on-sessions](docs/screenshots/day-desktop.png) | ![Usage tab, Month range: whole-house cost and energy, a day-by-hour heatmap for each unit, then hours on per day](docs/screenshots/usage-desktop.png) |
+| ![Control tab: two units with temperature, mode, fan speed, Eco, Quiet, Turbo, Timer](docs/screenshots/control-desktop.png) | ![Usage tab, Day range: time on and estimated cost for each unit, then temperature over 24 hours and its on-sessions](docs/screenshots/day-desktop.png) | ![Usage tab, Month range: the Bill watch estimate, whole-house totals and heatmap, then hours on per day for each unit](docs/screenshots/usage-desktop.png) |
 
 On a phone, each unit has its own card with its state and power button:
 
