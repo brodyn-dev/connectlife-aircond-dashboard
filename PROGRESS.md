@@ -4,7 +4,7 @@
 
 ## Status semasa
 
-- **Siap & berfungsi.** Flask di `127.0.0.1:5000`; auto-start melalui Startup folder + watchdog (task "ConnectLife Watchdog", tiap 2 minit). Semua kod dah di-push (`main`). Repo **PUBLIC** (MIT).
+- **Siap & berfungsi.** Flask + Waitress di `127.0.0.1:5000`; auto-start melalui Startup folder + watchdog (task "ConnectLife Watchdog", tiap 2 minit; pulihkan server mati **dan beku**). Semua kod dah di-push (`main`). Repo **PUBLIC** (MIT).
 - **Akses fon:** `aircond.<domain user>` melalui Cloudflare Tunnel + Access (PWA, login kod emel), tak perlu Tailscale. PC mesti hidup dan log masuk Windows. Tailscale masih boleh jadi laluan kedua.
 - **Control:** pada fon, kad status + butang power setiap unit, satu panel untuk unit dipilih, butang "All off". Desktop: dua panel sebelah-menyebelah.
 - **Usage:** hanya dua baris pilihan (Day | Month | Year + tarikh), semua unit dipapar terus. Day tunjuk jawapan dulu (masa ON, anggaran RM). Month bermula dengan **Bill watch**, heatmap dan carta dilipat pada fon. Rekod bermula 2026-12-16.
@@ -25,12 +25,14 @@
 - **Data runtime (`usage.db`, `dashboard.log`) di `%LOCALAPPDATA%\ConnectLife`** (override `CONNECTLIFE_DATA_DIR`): OneDrive tak boleh sync SQLite yang terbuka. Jangan alih balik.
 - UI Inggeris; lint Hallmark kekal bersih. Git: email repo-local noreply; push hanya bila user minta atau tamat sesi. Alamat awam sebenar jangan masuk repo.
 
+- **Hidang guna Waitress, bukan `app.run`** (server Flask beku 2026-12-29). `app.py` mesti ambil port sebelum timer dan logger bermula.
+
 ## Isu terbuka
 
 | Isu | Keadaan |
 |---|---|
 | Belum diuji pada aircond sebenar: butang power pada kad, All off, timer | Diuji dengan cloud palsu sahaja |
-| Tunnel Cloudflare hidup sendiri selepas reboot | Belum diuji; sepatutnya ±2 minit selepas log masuk |
+| Akses fon selepas login Cloudflare, sejak tukar ke Waitress | Belum diuji; alamat awam sampai ke halaman login |
 | Bill watch masih anggaran awal | Data penuh baru beberapa hari; banding dengan bil bulan sama bila ada. Tukar `bill_kwh` bila bil baru sampai |
 | PC mesti hidup | Pilihan lain (Pi/mini PC, Workers) dibincang, belum diputuskan |
 | Salinan lama `usage.db` dalam folder peribadi app Claude | Dah digabung. Shell dalam sesi Claude **nampak salinan lama**; semak data guna API `localhost:5000` atau Terminal panel. Jangan start `app.py` dari sesi Claude |
@@ -47,6 +49,10 @@
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-29 — Tamat sesi
+
+Web gagal (server beku) dipulihkan; watchdog dan server dibaiki, semua di-push (`cefec69`, `ba3850a`). Isu "tunnel hidup sendiri selepas reboot" ditutup: log 2026-12-26 tunjuk PC boot 05:07, tunnel dihidupkan watchdog 05:09. **Belum:** user cuba dashboard di fon selepas login.
 
 ## 2026-12-29 — Tukar ke Waitress supaya tak beku lagi
 
