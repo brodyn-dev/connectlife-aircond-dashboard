@@ -38,7 +38,7 @@
 | Aircond dihidupkan guna remote asal ikut direkod? | Jangkaan ya; belum diuji |
 | Dashboard tak start jika PC tersangkut di skrin login | Startup dan watchdog jalan lepas login sahaja |
 | Punca server mati senyap 2026-12-20 | Tak diketahui; watchdog restart dalam ≤2 minit |
-| Punca asal server beku 2026-12-29 | Thread utama tersangkut dalam `Thread.start()` (thread baru tak pernah bermula). Syak kurang memori, belum terbukti. Kalau berulang, pertimbang Waitress (thread tetap) |
+| Punca asal server beku 2026-12-29 | Thread baru tak pernah siap bermula; syak kurang memori, belum terbukti. Laluan kod itu dah dibuang (Waitress). Kalau `watchdog.log` tunjuk "dashboard frozen" lagi, siasat semula |
 | `summary()` baca semua baris mentah dalam tempoh | Pertimbang jadual ringkasan harian bila data besar |
 | Anggaran kasar Living room | Boleh meleset ±15–30% |
 | `usage.db` tak di-backup OneDrive | Salin berkala jika sejarah penting |
@@ -47,6 +47,10 @@
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-29 — Tukar ke Waitress supaya tak beku lagi
+
+Server Flask buka satu thread setiap request dan menunggu tanpa had; Waitress guna 12 thread tetap. Ujian env sementara dengan thread baru sengaja dibekukan: server lama berhenti menjawab, Waitress terus jawab; 600 request (40 serentak) semua 200. `app.py` kini ambil port dulu (`socket.create_server`), sebab Waitress membenarkan dua salinan berkongsi port di Windows. Kesan: `dashboard.log` tak lagi catat setiap request.
 
 ## 2026-12-29 — Server beku, watchdog dibaiki
 

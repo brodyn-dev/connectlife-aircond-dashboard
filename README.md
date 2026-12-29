@@ -104,4 +104,4 @@ API routes: `GET /api/devices`, `POST /api/devices/<puid>/set`, `POST /api/devic
 
 ## Acknowledgements
 
-Built on [`oyvindwe/connectlife`](https://github.com/oyvindwe/connectlife) and [Flask](https://flask.palletsprojects.com). Typeface: Hanken Grotesk (SIL OFL 1.1).
+Built on [`oyvindwe/connectlife`](https://github.com/oyvindwe/connectlife) and [Flask](https://flask.palletsprojects.com), served by [Waitress](https://github.com/Pylons/waitress). Typeface: Hanken Grotesk (SIL OFL 1.1).

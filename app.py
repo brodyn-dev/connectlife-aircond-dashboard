@@ -6,10 +6,12 @@ Open: http://127.0.0.1:5000
 
 import datetime as dt
 import json
+import socket
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request
+from waitress import serve
 
 import cl_client
 import usage_log
@@ -363,6 +365,11 @@ def _usage_fetch() -> list[dict]:
 
 
 if __name__ == "__main__":
+    # Take the port first: a second copy must exit here, before it runs timers or records usage.
+    # (Left to itself, Waitress lets two copies share a port on Windows.)
+    listener = socket.create_server(("127.0.0.1", 5000), backlog=128)
     cl_client.restore_timers()
     usage_log.start(_usage_fetch)  # record status every minute while app.py runs
-    app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)
+    # Waitress starts its worker threads once. Flask's own server starts one per request, and it
+    # froze for good on 2026-12-29 when one of those threads never finished starting.
+    serve(app, sockets=[listener], threads=12, ident=None)
