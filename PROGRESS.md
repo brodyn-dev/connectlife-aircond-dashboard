@@ -24,7 +24,6 @@
 - Jangan reka kadar tarif; sahkan dengan bil user.
 - **Data runtime (`usage.db`, `dashboard.log`) di `%LOCALAPPDATA%\ConnectLife`** (override `CONNECTLIFE_DATA_DIR`): OneDrive tak boleh sync SQLite yang terbuka. Jangan alih balik.
 - UI Inggeris; lint Hallmark kekal bersih. Git: email repo-local noreply; push hanya bila user minta atau tamat sesi. Alamat awam sebenar jangan masuk repo.
-
 - **Hidang guna Waitress, bukan `app.run`** (server Flask beku 2026-12-29). `app.py` mesti ambil port sebelum timer dan logger bermula.
 
 ## Isu terbuka
