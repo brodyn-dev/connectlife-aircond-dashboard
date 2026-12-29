@@ -38,6 +38,7 @@
 | Aircond dihidupkan guna remote asal ikut direkod? | Jangkaan ya; belum diuji |
 | Dashboard tak start jika PC tersangkut di skrin login | Startup dan watchdog jalan lepas login sahaja |
 | Punca server mati senyap 2026-12-20 | Tak diketahui; watchdog restart dalam ≤2 minit |
+| Punca asal server beku 2026-12-29 | Thread utama tersangkut dalam `Thread.start()` (thread baru tak pernah bermula). Syak kurang memori, belum terbukti. Kalau berulang, pertimbang Waitress (thread tetap) |
 | `summary()` baca semua baris mentah dalam tempoh | Pertimbang jadual ringkasan harian bila data besar |
 | Anggaran kasar Living room | Boleh meleset ±15–30% |
 | `usage.db` tak di-backup OneDrive | Salin berkala jika sejarah penting |
@@ -46,6 +47,10 @@
 | API tidak rasmi | Boleh dihalang/diubah Hisense bila-bila |
 
 ## Log Round
+
+## 2026-12-29 — Server beku, watchdog dibaiki
+
+Web gagal dari ±19:51: proses hidup dan pegang port 5000 tapi tak terima sambungan. Watchdog lama cuba restart tiap 2 minit tapi tak matikan proses beku, jadi server baru tak dapat bermula. Sekarang `watchdog.ps1` semak jawapan HTTP (`/manifest.webmanifest`, bukan TCP sahaja), hentikan proses dashboard projek ini sahaja (abaikan proses berumur <2 minit), kemudian restart. Diuji pada beku sebenar: pulih dalam beberapa saat; server sihat tidak diganggu.
 
 ## 2026-12-25 — Tamat sesi
 

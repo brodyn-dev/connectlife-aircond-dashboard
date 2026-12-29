@@ -25,5 +25,5 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
     -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 1)
 
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings `
-    -Description 'Restarts the ConnectLife dashboard if port 5000 is not listening.' -Force | Out-Null
+    -Description 'Restarts the ConnectLife dashboard if it stops answering on port 5000.' -Force | Out-Null
 Write-Host "Installed '$name' (at logon, every 2 minutes)."
